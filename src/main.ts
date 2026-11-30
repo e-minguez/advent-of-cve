@@ -843,7 +843,17 @@ function initApp(): void {
       <section class="calendar-grid" id="calendar-grid" aria-label="24 advent doors"></section>
 
       <footer class="footer">
-        <span>Built for openSUSE Hack Week 2026 · 100% static</span>
+        <span>
+          Built for
+          <a
+            href="https://hackweek.opensuse.org/26/projects/advent-of-cve"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            openSUSE Hack Week 2026
+          </a>
+          · 100% static
+        </span>
         <div class="footer-actions">
           <button class="link-btn" id="export-btn" type="button">Export Progress</button>
           <span>·</span>

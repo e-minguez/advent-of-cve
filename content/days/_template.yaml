@@ -1,0 +1,58 @@
+# Copy to a local YAML file (e.g. content/days/09.yaml) to preview locally,
+# then send it privately (so answers aren't spoiled in a public PR!).
+#
+# Valid categories: Linux | Cloud-Native | AI Stack | Triage
+# Valid difficulties: Easy | Medium | Hard
+# Valid part types: spot-the-line | signal-or-noise | pick-the-fix | forensics
+
+day: 9
+title: "Example Door Title"
+category: "Triage"
+difficulty: "Easy"
+author: "@yourhandle"
+cve: "CVE-2024-0000"
+cwe: "CWE-20"
+briefing: >
+  2-3 sentences setting up the realistic scenario for the player.
+
+part1:
+  type: "signal-or-noise"
+  prompt: "What is your triage call for this alert?"
+  hint: "Optional short nudge (-15 pts if revealed)."
+  alert:
+    cve: "CVE-2024-0000"
+    severity: "HIGH (8.8)"
+    package: "example-pkg 1.2.3"
+    summary: "Scanner flags upstream < 1.2.4."
+    context: "Running on openSUSE BCI with distro backport applied."
+  options:
+    - id: "patch"
+      label: "Drop everything and rebuild from upstream source"
+    - id: "noise"
+      label: "Noise / False Positive — distro backport already fixes this CVE"
+    - id: "block"
+      label: "Shut down the service until next major release"
+  correctOption: "noise"
+  successNote: "Version-only scanners miss enterprise distro backports unless they read OVAL/CSAF feeds."
+
+part2:
+  type: "forensics"
+  prompt: "Which 3-letter command queries an installed RPM's changelog?"
+  hint: "Think of the classic SUSE/Red Hat package query binary."
+  artifactTitle: "container-shell.txt"
+  artifact: |
+    $ <cmd> -q --changelog openssl | grep -i CVE-2024-0000
+    - Fix CVE-2024-0000 (bsc#1234567)
+  placeholder: "3-letter command"
+  answer: "rpm"
+  successNote: "`rpm -q --changelog <pkg>` lets you verify backported CVE fixes directly inside any SUSE/openSUSE container."
+
+debrief:
+  summary: >
+    Short 1-minute explanation of what happened, why it matters in real life,
+    and how to detect, triage, or remediate it cleanly.
+  references:
+    - label: "SUSE CVE Tracker"
+      url: "https://www.suse.com/security/cve/"
+    - label: "NVD"
+      url: "https://nvd.nist.gov/"

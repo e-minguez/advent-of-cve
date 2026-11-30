@@ -40,20 +40,26 @@ function encryptJson(payload, keyBuffer) {
   };
 }
 
-function resolveContentDir() {
-  const candidates = [
+function resolveContentDirs() {
+  const dirs = [];
+  const publicDir = path.join(ROOT, 'content', 'days');
+  if (fs.existsSync(publicDir) && fs.statSync(publicDir).isDirectory()) {
+    dirs.push(publicDir);
+  }
+
+  const privateCandidates = [
     process.env.CONTENT_DIR ? path.resolve(ROOT, process.env.CONTENT_DIR) : null,
     path.join(ROOT, 'content-private', 'days'),
     path.resolve(ROOT, '..', 'advent-of-cve-content', 'days'),
-    path.join(ROOT, 'content', 'days'),
   ].filter(Boolean);
 
-  for (const dir of candidates) {
-    if (fs.existsSync(dir) && fs.statSync(dir).isDirectory()) {
-      return dir;
+  for (const dir of privateCandidates) {
+    if (dir !== publicDir && fs.existsSync(dir) && fs.statSync(dir).isDirectory()) {
+      dirs.push(dir);
+      break;
     }
   }
-  return null;
+  return dirs;
 }
 
 function getMaxUnlockedDay() {
@@ -255,28 +261,32 @@ function validateAndCompileDoor(raw, file) {
 
 function main() {
   const validateOnly = process.argv.includes('--validate-only');
-  const contentDir = resolveContentDir();
+  const contentDirs = resolveContentDirs();
   const maxUnlockedDay = getMaxUnlockedDay();
   const previewAll = process.env.PREVIEW_ALL === '1' || process.env.PREVIEW_ALL === 'true';
 
   const compiledByDay = new Map();
   const categoryByDay = new Map();
 
-  if (contentDir) {
-    const files = fs
-      .readdirSync(contentDir)
-      .filter((f) => /^\d{2}\.ya?ml$/.test(f))
-      .sort();
+  if (contentDirs.length > 0) {
+    for (const contentDir of contentDirs) {
+      const files = fs
+        .readdirSync(contentDir)
+        .filter((f) => /^\d{2}\.ya?ml$/.test(f))
+        .sort();
 
-    for (const file of files) {
-      const fullPath = path.join(contentDir, file);
-      const parsed = YAML.parse(fs.readFileSync(fullPath, 'utf8'));
-      const compiled = validateAndCompileDoor(parsed, file);
-      assert(!compiledByDay.has(compiled.day), `Duplicate day ${compiled.day} in ${file}`);
-      compiledByDay.set(compiled.day, compiled);
-      categoryByDay.set(compiled.day, compiled.category);
+      const seenInDir = new Set();
+      for (const file of files) {
+        const fullPath = path.join(contentDir, file);
+        const parsed = YAML.parse(fs.readFileSync(fullPath, 'utf8'));
+        const compiled = validateAndCompileDoor(parsed, file);
+        assert(!seenInDir.has(compiled.day), `Duplicate day ${compiled.day} in ${contentDir}/${file}`);
+        seenInDir.add(compiled.day);
+        compiledByDay.set(compiled.day, compiled);
+        categoryByDay.set(compiled.day, compiled.category);
+      }
+      console.log(`[prepare-content] Validated ${seenInDir.size} door(s) from ${contentDir}`);
     }
-    console.log(`[prepare-content] Validated ${compiledByDay.size} door(s) from ${contentDir}`);
   } else {
     console.log('[prepare-content] No content directory found — generating empty locked calendar');
   }

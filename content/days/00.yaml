@@ -1,0 +1,62 @@
+day: 0
+title: "Warm-Up: The Exposed Model Proxy"
+category: "AI Stack"
+difficulty: "Easy"
+author: "@e-minguez"
+cwe: "CWE-918"
+briefing: >
+  Practice door (unscored in the 24-day campaign) to try the 2-part puzzle flow, hints, and scoring!
+  A teammate added a quick /api/fetch-doc helper to an internal Open WebUI / Ollama gateway so users
+  can attach web pages to their RAG prompt—without validating the destination host.
+
+part1:
+  type: "spot-the-line"
+  prompt: "Click the line in proxy/routes/fetch.py that introduces the Server-Side Request Forgery (SSRF) vulnerability:"
+  hint: "Look for where user-supplied input flows directly into an outbound HTTP client call without validating scheme, hostname, or resolved IP range."
+  filename: "proxy/routes/fetch.py"
+  language: "python"
+  code: |
+    @app.post("/api/fetch-doc")
+    def fetch_doc(req: DocRequest):
+        url = req.url.strip()
+        # Fetch remote context for RAG prompt
+        resp = requests.get(url, timeout=5)
+        return {"content": resp.text[:4000]}
+  correctLine: 5
+  successNote: "Line 5 passes an unvalidated user URL straight to `requests.get()`, letting callers reach cloud metadata (169.254.169.254) or internal Kubernetes services."
+
+part2:
+  type: "pick-the-fix"
+  prompt: "Users legitimately need to fetch public HTTPS docs, but never loopback, RFC1918, link-local (169.254.169.254), or cluster-internal IPs. Which fix prevents SSRF (including DNS rebinding and redirects)?"
+  hint: "String checks and scheme-only checks are trivially bypassed via DNS records or HTTP 302 redirects. Validate the resolved IP and pin the connection."
+  options:
+    - id: "https-only"
+      label: "Option A — Enforce https:// prefix only"
+      code: |
+        + if not url.startswith("https://"): raise HTTPException(400)
+          resp = requests.get(url, timeout=5)
+    - id: "resolve-and-pin"
+      label: "Option B — Resolve & validate public IP, pin connection, disable unvalidated redirects"
+      code: |
+        + ip = resolve_and_validate_public_ip(url)  # reject RFC1918/loopback/link-local
+        + resp = safe_get(url, pinned_ip=ip, allow_redirects=False, timeout=5)
+    - id: "string-blocklist"
+      label: "Option C — Block '169.254' and 'localhost' substrings"
+      code: |
+        + if "169.254" in url or "localhost" in url: raise HTTPException(400)
+          resp = requests.get(url, timeout=5)
+  correctOption: "resolve-and-pin"
+  successNote: "Validating resolved IPs against private/link-local ranges, pinning the connection, and disabling open redirects closes the SSRF vector."
+
+debrief:
+  summary: >
+    Checking only the URL string (such as `startswith("https://")` or blocking `"localhost"`) is easily
+    bypassed with a custom DNS record pointing to `169.254.169.254`, IPv6 `::1`, or a 302 redirect to an
+    internal Kubernetes service. Resolving and validating the destination IP, pinning the connection to
+    prevent DNS rebinding, disabling unvalidated redirects, and enforcing Kubernetes NetworkPolicy or
+    NeuVector egress rules provides true defense in depth. You're all set for Door 01!
+  references:
+    - label: "MITRE CWE-918 (SSRF)"
+      url: "https://cwe.mitre.org/data/definitions/918.html"
+    - label: "OWASP SSRF Prevention"
+      url: "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html"
