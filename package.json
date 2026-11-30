@@ -1,16 +1,20 @@
 {
   "name": "advent-of-cve",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "validate": "node scripts/prepare-content.mjs --validate-only",
+    "prepare-content": "node scripts/prepare-content.mjs",
+    "prepare-content:preview": "PREVIEW_ALL=1 node scripts/prepare-content.mjs",
+    "dev": "PREVIEW_ALL=1 node scripts/prepare-content.mjs && vite",
     "typecheck": "tsc --noEmit",
-    "build": "vite build",
+    "build": "node scripts/prepare-content.mjs && vite build",
     "preview": "vite preview"
   },
   "devDependencies": {
     "typescript": "^5.8.2",
-    "vite": "^6.2.0"
+    "vite": "^6.2.0",
+    "yaml": "^2.8.1"
   }
 }

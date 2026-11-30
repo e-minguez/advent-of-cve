@@ -1,15 +1,36 @@
 import './styles.css';
+import rawBundle from './generated/doors.json';
+import { decryptPayload, deriveAnswerKey, normalizeAnswer } from './crypto';
+import { escapeHtml, highlightDiffCode, highlightLine } from './highlight';
+import {
+  calcAvailablePoints,
+  exportProgress,
+  getDayPoints,
+  getDayProgress,
+  getDayStars,
+  getTotals,
+  importProgress,
+  loadState,
+  saveState,
+} from './storage';
+import type {
+  BlockType,
+  Category,
+  CompiledBundle,
+  CompiledDoor,
+  CompiledPart2,
+  DebriefPayload,
+  DecryptedPart2Payload,
+  FilterCategory,
+  PartProgress,
+  PuzzleBlockBase,
+  SavedState,
+  ThemeMode,
+} from './types';
 
-type ThemeMode = 'auto' | 'dark' | 'light';
-type Category = 'ALL' | 'Linux' | 'Cloud-Native' | 'AI Stack' | 'Triage';
+const bundle = rawBundle as unknown as CompiledBundle;
+const doorByDay = new Map<number, CompiledDoor>(bundle.doors.map((d) => [d.day, d]));
 
-interface PlaceholderDoor {
-  day: number;
-  category: Exclude<Category, 'ALL'>;
-  catClass: string;
-}
-
-const TOTAL_DOORS = 24;
 const THEME_KEY = 'advent-of-cve:theme';
 const SNOW_KEY = 'advent-of-cve:snow';
 
@@ -20,22 +41,29 @@ const THEME_LABELS: Record<ThemeMode, string> = {
   light: 'Theme: Light',
 };
 
-const THEME_CYCLE: Array<{ category: Exclude<Category, 'ALL'>; catClass: string }> = [
-  { category: 'Linux', catClass: 'c-linux' },
-  { category: 'Triage', catClass: 'c-triage' },
-  { category: 'Cloud-Native', catClass: 'c-k8s' },
-  { category: 'AI Stack', catClass: 'c-ai' },
-];
+const CAT_CLASS: Record<Category, string> = {
+  Linux: 'c-linux',
+  'Cloud-Native': 'c-k8s',
+  'AI Stack': 'c-ai',
+  Triage: 'c-triage',
+};
 
-const PLACEHOLDER_DOORS: PlaceholderDoor[] = Array.from({ length: TOTAL_DOORS }, (_, idx) => {
-  const theme = THEME_CYCLE[idx % THEME_CYCLE.length];
-  return {
-    day: idx + 1,
-    category: theme.category,
-    catClass: theme.catClass,
-  };
-});
+const BLOCK_BADGE: Record<BlockType, string> = {
+  'spot-the-line': 'SPOT THE LINE',
+  'signal-or-noise': 'SIGNAL OR NOISE?',
+  'pick-the-fix': 'PICK THE FIX',
+  forensics: 'FORENSICS',
+};
 
+const BLOCK_EMOJI: Record<BlockType, string> = {
+  'spot-the-line': '🔍',
+  'signal-or-noise': '📡',
+  'pick-the-fix': '🛡️',
+  forensics: '🧪',
+};
+
+const STAR_FILLED = `<svg class="star-icon" viewBox="0 0 24 24" fill="#30BA78" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14l-5-4.87 6.91-1.01L12 2z"/></svg>`;
+const STAR_EMPTY = `<svg class="star-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" opacity="0.45" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14l-5-4.87 6.91-1.01L12 2z"/></svg>`;
 const LOCK_ICON = `<svg class="star-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" opacity="0.55" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`;
 
 const GEEKO_SANTA_SVG = `
@@ -61,11 +89,15 @@ const GEEKO_SANTA_SVG = `
 </svg>
 `;
 
+let state: SavedState = loadState();
+let activeFilter: FilterCategory = 'ALL';
+let openDoorDay: number | null = null;
+let themeMode: ThemeMode = loadTheme();
+let snowOn: boolean = loadSnow();
+
 function loadTheme(): ThemeMode {
   const saved = localStorage.getItem(THEME_KEY);
-  if (saved === 'auto' || saved === 'dark' || saved === 'light') {
-    return saved;
-  }
+  if (saved === 'auto' || saved === 'dark' || saved === 'light') return saved;
   return 'auto';
 }
 
@@ -76,9 +108,7 @@ function applyTheme(mode: ThemeMode): void {
 
 function loadSnow(): boolean {
   const saved = localStorage.getItem(SNOW_KEY);
-  if (saved !== null) {
-    return saved === 'on';
-  }
+  if (saved !== null) return saved === 'on';
   return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
@@ -87,21 +117,622 @@ function applySnow(enabled: boolean): void {
   localStorage.setItem(SNOW_KEY, enabled ? 'on' : 'off');
 }
 
+function getLatestUnlockedDoor(): CompiledDoor | null {
+  if (bundle.doors.length === 0) return null;
+  return bundle.doors[bundle.doors.length - 1];
+}
+
+function buildShareString(door: CompiledDoor, part2Type: BlockType | null): string {
+  const dp = getDayProgress(state, door.day);
+  const total = getDayPoints(dp);
+  const e1 = BLOCK_EMOJI[door.part1.type];
+  const s1 = dp.part1.earned === 100 ? '🟩' : '🟨';
+  const e2 = part2Type ? BLOCK_EMOJI[part2Type] : '🛡️';
+  const s2 = dp.part2.earned === 100 ? '🟩' : '🟨';
+  const dayLabel = String(door.day).padStart(2, '0');
+  return `Advent of CVE 🎄 Day ${dayLabel} ⭐⭐ (${total}/200) | ${e1}${s1} ${e2}${s2}`;
+}
+
+function renderSpotlight(): string {
+  const latest = getLatestUnlockedDoor();
+  if (!latest) {
+    return `
+      <article class="spotlight">
+        <div>
+          <div class="meta-strip">
+            <span class="live-pill"><span class="live-dot"></span>DEC 01 · 00:00 UTC</span>
+            <span>COUNTDOWN</span>
+          </div>
+          <h1>Door 01 Unlocks Tomorrow</h1>
+          <p>
+            The Advent of CVE calendar kicks off December 1, 2026 at 00:00 UTC.
+            A new 2-part security puzzle unlocks automatically every day through December 24.
+          </p>
+        </div>
+        <div class="spotlight-footer">
+          <a
+            class="btn-primary"
+            style="text-decoration:none;"
+            href="https://github.com/e-minguez/advent-of-cve-hackweek-2026/blob/main/CONTRIBUTING.md"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Contribute a Guest Door →
+          </a>
+          <span class="cwe-meta">24 doors · 48 stars · 4,800 pts</span>
+        </div>
+      </article>
+    `;
+  }
+
+  const dp = state.days[latest.day];
+  const stars = getDayStars(dp);
+  const dayStr = String(latest.day).padStart(2, '0');
+  const statusTag = bundle.previewMode ? `DEC ${dayStr} · PREVIEW` : `DEC ${dayStr} · LIVE`;
+  const ctaLabel = stars === 2 ? `Review Door ${dayStr}` : stars === 1 ? `Continue Door ${dayStr}` : `Open Door ${dayStr}`;
+  const metaTail = [latest.cve, latest.cwe].filter(Boolean).join(' · ') || '200 pts available';
+
+  return `
+    <article class="spotlight">
+      <div>
+        <div class="meta-strip">
+          <span class="live-pill"><span class="live-dot"></span>${escapeHtml(statusTag)}</span>
+          <span>${escapeHtml(latest.category.toUpperCase())}</span>
+          <span>·</span>
+          <span>${escapeHtml(latest.difficulty.toUpperCase())}</span>
+          <span>·</span>
+          <span>UP TO 200 PTS</span>
+        </div>
+        <h1>Day ${dayStr}: ${escapeHtml(latest.title)}</h1>
+        <p>${escapeHtml(latest.briefing)}</p>
+      </div>
+      <div class="spotlight-footer">
+        <button class="btn-primary" id="open-featured" type="button" data-day="${latest.day}">
+          ${ctaLabel}
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+            <path d="M5 12h14M13 5l7 7-7 7"/>
+          </svg>
+        </button>
+        <span class="cwe-meta">${escapeHtml(metaTail)}</span>
+      </div>
+    </article>
+  `;
+}
+
+function renderTelemetry(): string {
+  const totals = getTotals(state);
+  const latest = getLatestUnlockedDoor();
+  const pips = bundle.schedule
+    .map((slot) => {
+      const stars = getDayStars(state.days[slot.day]);
+      let cls = 'pip';
+      if (stars === 2) cls += ' done';
+      else if (stars === 1) cls += ' half';
+      else if (latest && slot.day === latest.day) cls += ' today';
+      return `<div class="${cls}" title="Dec ${slot.day}: ${slot.unlocked ? `${stars}/2 stars` : 'Locked'}"></div>`;
+    })
+    .join('');
+
+  const streakText = totals.streak > 0 ? `${totals.streak}-day streak · ` : '';
+
+  return `
+    <aside class="telemetry">
+      <div>
+        <div class="telemetry-label">Campaign Telemetry</div>
+        <div class="kpi-row">
+          <div class="kpi-main">${totals.stars} <span>/ 48 ★</span></div>
+          <div class="kpi-pts">${totals.points} pts</div>
+        </div>
+        <div class="kpi-sub">${streakText}100 pts/part (-25/miss, -15/hint)</div>
+        <div class="pip-grid" aria-label="24-day completion overview">${pips}</div>
+      </div>
+
+      <div class="telemetry-foot">
+        <span>${totals.completedDoors} of ${bundle.doors.length} unlocked solved</span>
+        <a
+          href="https://github.com/e-minguez/advent-of-cve-hackweek-2026/blob/main/CONTRIBUTING.md"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Submit a guest door →
+        </a>
+      </div>
+    </aside>
+  `;
+}
+
+function renderCalendar(): void {
+  const grid = document.querySelector<HTMLElement>('#calendar-grid');
+  if (!grid) return;
+
+  const latest = getLatestUnlockedDoor();
+  grid.innerHTML = '';
+
+  bundle.schedule
+    .filter((slot) => activeFilter === 'ALL' || slot.category === activeFilter)
+    .forEach((slot) => {
+      const door = doorByDay.get(slot.day);
+      const dp = state.days[slot.day];
+      const stars = getDayStars(dp);
+      const pts = getDayPoints(dp);
+      const isSolved = stars === 2;
+      const isToday = Boolean(door && latest && door.day === latest.day && !isSolved);
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `door ${!door ? 'locked' : isSolved ? 'solved' : isToday ? 'today' : ''}`;
+      btn.disabled = !door;
+
+      const statusIcons = !door
+        ? LOCK_ICON
+        : `<span class="star-pair">${stars >= 1 ? STAR_FILLED : STAR_EMPTY}${stars >= 2 ? STAR_FILLED : STAR_EMPTY}</span>`;
+
+      const title = door ? escapeHtml(door.title) : `Unlocks Dec ${String(slot.day).padStart(2, '0')}`;
+      const authorLine = door
+        ? `<div class="door-author">${escapeHtml(door.author)}${pts > 0 ? ` · ${pts} pts` : ''}</div>`
+        : '';
+
+      btn.setAttribute(
+        'aria-label',
+        door
+          ? `Door ${slot.day}: ${door.title}, ${stars} of 2 stars`
+          : `Door ${slot.day}, locked until December ${slot.day}, 2026`,
+      );
+
+      btn.innerHTML = `
+        <div class="door-top">
+          <span class="door-num">${String(slot.day).padStart(2, '0')}</span>
+          ${statusIcons}
+        </div>
+        <div class="door-body">
+          <div class="door-title">${title}</div>
+          ${authorLine}
+        </div>
+        <div class="door-foot">
+          <span class="cat-dot ${CAT_CLASS[slot.category]}"><i></i>${escapeHtml(slot.category)}</span>
+          <span>Dec ${slot.day}</span>
+        </div>
+      `;
+
+      if (door) {
+        btn.addEventListener('click', () => openDoor(door.day));
+      }
+      grid.appendChild(btn);
+    });
+}
+
+function refreshHeaderSections(): void {
+  const hero = document.querySelector<HTMLElement>('#hero-grid');
+  if (hero) {
+    hero.innerHTML = renderSpotlight() + renderTelemetry();
+    const featBtn = hero.querySelector<HTMLButtonElement>('#open-featured');
+    featBtn?.addEventListener('click', () => {
+      const day = Number(featBtn.dataset.day);
+      if (day) openDoor(day);
+    });
+  }
+  renderCalendar();
+}
+
+function renderBlockInteraction(
+  container: HTMLElement,
+  block: PuzzleBlockBase,
+  progress: PartProgress,
+  onAttempt: (answer: string) => Promise<void>,
+): void {
+  if (block.type === 'spot-the-line') {
+    const frame = document.createElement('div');
+    frame.className = 'code-frame';
+    frame.innerHTML = `
+      <div class="code-bar">
+        <span>${escapeHtml(block.filename)}</span>
+        <span>${escapeHtml(block.language)}</span>
+      </div>
+      <div class="code-lines"></div>
+    `;
+    const list = frame.querySelector<HTMLDivElement>('.code-lines')!;
+    block.lines.forEach((line, idx) => {
+      const lineNum = String(idx + 1);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'code-line';
+      if (progress.solved && progress.solvedAnswer === lineNum) btn.classList.add('correct');
+      else if (progress.wrongAttempts.includes(lineNum)) btn.classList.add('wrong');
+
+      btn.innerHTML = `<span class="ln">${idx + 1}</span><code>${highlightLine(line, block.language)}</code>`;
+      btn.addEventListener('click', () => {
+        if (!progress.solved) void onAttempt(lineNum);
+      });
+      list.appendChild(btn);
+    });
+    container.appendChild(frame);
+    return;
+  }
+
+  if (block.type === 'signal-or-noise') {
+    const alert = document.createElement('div');
+    alert.className = 'alert-card';
+    alert.innerHTML = `
+      <div class="alert-head">
+        <span>${escapeHtml(block.alert.cve)}</span>
+        <span class="alert-sev">${escapeHtml(block.alert.severity)}</span>
+        <span>${escapeHtml(block.alert.package)}</span>
+      </div>
+      <div>${escapeHtml(block.alert.summary)}</div>
+      <div class="alert-ctx"><strong>Context:</strong> ${escapeHtml(block.alert.context)}</div>
+    `;
+    container.appendChild(alert);
+
+    const choices = document.createElement('div');
+    choices.className = 'choices';
+    block.options.forEach((opt) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'choice';
+      const norm = normalizeAnswer(opt.id);
+      if (progress.solved && progress.solvedAnswer === norm) btn.classList.add('correct');
+      else if (progress.wrongAttempts.includes(norm)) btn.classList.add('wrong');
+      btn.textContent = opt.label;
+      btn.addEventListener('click', () => {
+        if (!progress.solved) void onAttempt(opt.id);
+      });
+      choices.appendChild(btn);
+    });
+    container.appendChild(choices);
+    return;
+  }
+
+  if (block.type === 'pick-the-fix') {
+    const choices = document.createElement('div');
+    choices.className = 'choices';
+    block.options.forEach((opt) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'choice';
+      const norm = normalizeAnswer(opt.id);
+      if (progress.solved && progress.solvedAnswer === norm) btn.classList.add('correct');
+      else if (progress.wrongAttempts.includes(norm)) btn.classList.add('wrong');
+      btn.innerHTML = `
+        ${opt.label ? `<span class="choice-label">${escapeHtml(opt.label)}</span>` : ''}
+        <pre style="margin:0; font:inherit; white-space:pre-wrap;">${highlightDiffCode(opt.code)}</pre>
+      `;
+      btn.addEventListener('click', () => {
+        if (!progress.solved) void onAttempt(opt.id);
+      });
+      choices.appendChild(btn);
+    });
+    container.appendChild(choices);
+    return;
+  }
+
+  // forensics
+  const frame = document.createElement('div');
+  frame.className = 'code-frame';
+  frame.innerHTML = `
+    <div class="code-bar">
+      <span>${escapeHtml(block.artifactTitle)}</span>
+      <span>Artifact</span>
+    </div>
+    <pre style="margin:0; padding:0.85rem 0.9rem; font-family:var(--font-mono); font-size:0.82rem; white-space:pre; overflow-x:auto;">${escapeHtml(block.artifact)}</pre>
+  `;
+  container.appendChild(frame);
+
+  const form = document.createElement('form');
+  form.className = 'forensics-form';
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'forensics-input';
+  input.placeholder = block.placeholder;
+  input.disabled = progress.solved;
+  if (progress.solved && progress.solvedAnswer) {
+    input.value = progress.solvedAnswer;
+  }
+
+  const submit = document.createElement('button');
+  submit.type = 'submit';
+  submit.className = 'btn-primary';
+  submit.textContent = progress.solved ? 'Solved ✓' : 'Submit';
+  submit.disabled = progress.solved;
+
+  form.appendChild(input);
+  form.appendChild(submit);
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const val = input.value.trim();
+    if (!progress.solved && val.length > 0) {
+      void onAttempt(val);
+    }
+  });
+  container.appendChild(form);
+}
+
+async function renderDoorSheet(door: CompiledDoor): Promise<void> {
+  const sheet = document.querySelector<HTMLDivElement>('#sheet-content');
+  if (!sheet) return;
+
+  const dp = getDayProgress(state, door.day);
+  const dayStr = String(door.day).padStart(2, '0');
+
+  let decryptedPart2: DecryptedPart2Payload | null = null;
+  let decryptedDebrief: DebriefPayload | null = null;
+
+  if (dp.part1.solved && dp.part1.solvedAnswer) {
+    try {
+      const { keyBytes } = await deriveAnswerKey(door.part1.salt, dp.part1.solvedAnswer);
+      decryptedPart2 = await decryptPayload<DecryptedPart2Payload>(door.part1.encryptedPart2, keyBytes);
+    } catch {
+      dp.part1.solved = false;
+    }
+  }
+
+  if (decryptedPart2 && dp.part2.solved && dp.part2.solvedAnswer) {
+    try {
+      const { keyBytes } = await deriveAnswerKey(decryptedPart2.part2.salt, dp.part2.solvedAnswer);
+      decryptedDebrief = await decryptPayload<DebriefPayload>(
+        decryptedPart2.part2.encryptedDebrief,
+        keyBytes,
+      );
+    } catch {
+      dp.part2.solved = false;
+    }
+  }
+
+  const p1Avail = calcAvailablePoints(dp.part1);
+  const p2Avail = calcAvailablePoints(dp.part2);
+  const doorPts = getDayPoints(dp);
+
+  sheet.innerHTML = `
+    <div class="sheet-head">
+      <div class="sheet-kicker">
+        <span>DOOR ${dayStr}</span>
+        <span>/</span>
+        <span>${escapeHtml(door.category.toUpperCase())}</span>
+        <span>/</span>
+        <span>BY ${escapeHtml(door.author.toUpperCase())}</span>
+      </div>
+      <button class="btn-control" id="close-sheet" type="button">Esc · Close</button>
+    </div>
+
+    <div class="sheet-title">
+      <h2 id="sheet-heading">${escapeHtml(door.title)}</h2>
+      <p>${escapeHtml(door.briefing)}</p>
+    </div>
+
+    <div class="score-banner">
+      <span>Scoring: <strong>100 pts</strong>/part · -25/miss · -15/hint (min 25)</span>
+      <span>Door Score: <strong>${doorPts} / 200 pts</strong></span>
+    </div>
+
+    <section class="step-card ${dp.part1.solved ? 'solved' : ''}" id="part1-slot"></section>
+    <div id="part2-slot"></div>
+    <div id="debrief-slot"></div>
+  `;
+
+  sheet.querySelector<HTMLButtonElement>('#close-sheet')?.addEventListener('click', closeSheet);
+
+  // Render Part 1
+  const p1Slot = sheet.querySelector<HTMLElement>('#part1-slot')!;
+  p1Slot.innerHTML = `
+    <div class="step-head">
+      <h3>Part 1 <span class="step-badge">${BLOCK_BADGE[door.part1.type]}</span></h3>
+      <div style="display:flex; align-items:center; gap:0.6rem;">
+        <span class="pts-pill ${!dp.part1.solved && p1Avail < 100 ? 'reduced' : ''}">
+          ${dp.part1.solved ? `+${dp.part1.earned} pts earned` : `${p1Avail} pts available`}
+        </span>
+        ${
+          door.part1.hint
+            ? `<button class="btn-control" id="p1-hint-btn" type="button" style="padding:0.28rem 0.65rem; font-size:0.74rem;" ${dp.part1.hintUsed || dp.part1.solved ? 'disabled' : ''}>
+                ${dp.part1.hintUsed ? 'Hint shown' : 'Hint (-15)'}
+               </button>`
+            : ''
+        }
+      </div>
+    </div>
+    <div style="font-size:0.9rem; color:var(--text-secondary);">${escapeHtml(door.part1.prompt)}</div>
+    <div id="p1-body"></div>
+    ${
+      door.part1.hint
+        ? `<div class="hint-box ${dp.part1.hintUsed ? '' : 'hidden'}" id="p1-hint-box">${escapeHtml(door.part1.hint)}</div>`
+        : ''
+    }
+    <div class="feedback ${dp.part1.solved ? 'ok' : ''}" id="p1-fb">
+      ${dp.part1.solved && decryptedPart2 ? escapeHtml(`Correct (+${dp.part1.earned} pts) — ${decryptedPart2.part1SuccessNote}`) : ''}
+    </div>
+  `;
+
+  p1Slot.querySelector<HTMLButtonElement>('#p1-hint-btn')?.addEventListener('click', () => {
+    if (!dp.part1.hintUsed && !dp.part1.solved) {
+      dp.part1.hintUsed = true;
+      saveState(state);
+      void renderDoorSheet(door);
+    }
+  });
+
+  renderBlockInteraction(p1Slot.querySelector('#p1-body')!, door.part1, dp.part1, async (rawAns) => {
+    const norm = normalizeAnswer(rawAns);
+    const { verifyHash } = await deriveAnswerKey(door.part1.salt, rawAns);
+    if (verifyHash === door.part1.verifyHash) {
+      dp.part1.earned = calcAvailablePoints(dp.part1);
+      dp.part1.solved = true;
+      dp.part1.solvedAnswer = norm;
+      saveState(state);
+      refreshHeaderSections();
+      await renderDoorSheet(door);
+    } else {
+      const isNewMiss = !dp.part1.wrongAttempts.includes(norm);
+      if (isNewMiss) {
+        dp.part1.wrongAttempts.push(norm);
+        saveState(state);
+      }
+      await renderDoorSheet(door);
+      const fb = document.querySelector<HTMLElement>('#p1-fb');
+      if (fb) {
+        fb.className = 'feedback err';
+        fb.textContent = isNewMiss
+          ? 'Not quite (-25 pts). Review the security boundary carefully and try again.'
+          : 'Already tried that option — try a different answer.';
+      }
+    }
+  });
+
+  // Render Part 2 (strictly hidden until Part 1 solved)
+  const p2Container = sheet.querySelector<HTMLElement>('#part2-slot')!;
+  if (!decryptedPart2) {
+    p2Container.innerHTML = `
+      <div class="part2-locked-banner">
+        <span>Part 2 is encrypted &amp; hidden until you solve Part 1</span>
+        <span>+100 pts</span>
+      </div>
+    `;
+    return;
+  }
+
+  const part2: CompiledPart2 = decryptedPart2.part2;
+  const p2Card = document.createElement('section');
+  p2Card.className = `step-card ${dp.part2.solved ? 'solved' : ''}`;
+  p2Card.innerHTML = `
+    <div class="step-head">
+      <h3>Part 2 <span class="step-badge">${BLOCK_BADGE[part2.type]}</span></h3>
+      <div style="display:flex; align-items:center; gap:0.6rem;">
+        <span class="pts-pill ${!dp.part2.solved && p2Avail < 100 ? 'reduced' : ''}">
+          ${dp.part2.solved ? `+${dp.part2.earned} pts earned` : `${p2Avail} pts available`}
+        </span>
+        ${
+          part2.hint
+            ? `<button class="btn-control" id="p2-hint-btn" type="button" style="padding:0.28rem 0.65rem; font-size:0.74rem;" ${dp.part2.hintUsed || dp.part2.solved ? 'disabled' : ''}>
+                ${dp.part2.hintUsed ? 'Hint shown' : 'Hint (-15)'}
+               </button>`
+            : ''
+        }
+      </div>
+    </div>
+    <div style="font-size:0.9rem; color:var(--text-secondary);">${escapeHtml(part2.prompt)}</div>
+    <div id="p2-body"></div>
+    ${
+      part2.hint
+        ? `<div class="hint-box ${dp.part2.hintUsed ? '' : 'hidden'}" id="p2-hint-box">${escapeHtml(part2.hint)}</div>`
+        : ''
+    }
+    <div class="feedback ${dp.part2.solved ? 'ok' : ''}" id="p2-fb">
+      ${dp.part2.solved && decryptedDebrief ? escapeHtml(`Correct (+${dp.part2.earned} pts) — ${decryptedDebrief.part2SuccessNote}`) : ''}
+    </div>
+  `;
+  p2Container.appendChild(p2Card);
+
+  p2Card.querySelector<HTMLButtonElement>('#p2-hint-btn')?.addEventListener('click', () => {
+    if (!dp.part2.hintUsed && !dp.part2.solved) {
+      dp.part2.hintUsed = true;
+      saveState(state);
+      void renderDoorSheet(door);
+    }
+  });
+
+  renderBlockInteraction(p2Card.querySelector('#p2-body')!, part2, dp.part2, async (rawAns) => {
+    const norm = normalizeAnswer(rawAns);
+    const { verifyHash } = await deriveAnswerKey(part2.salt, rawAns);
+    if (verifyHash === part2.verifyHash) {
+      dp.part2.earned = calcAvailablePoints(dp.part2);
+      dp.part2.solved = true;
+      dp.part2.solvedAnswer = norm;
+      saveState(state);
+      refreshHeaderSections();
+      await renderDoorSheet(door);
+    } else {
+      const isNewMiss = !dp.part2.wrongAttempts.includes(norm);
+      if (isNewMiss) {
+        dp.part2.wrongAttempts.push(norm);
+        saveState(state);
+      }
+      await renderDoorSheet(door);
+      const fb = document.querySelector<HTMLElement>('#p2-fb');
+      if (fb) {
+        fb.className = 'feedback err';
+        fb.textContent = isNewMiss
+          ? 'Not quite (-25 pts). Think about which defense actually closes the root cause.'
+          : 'Already tried that option — try a different answer.';
+      }
+    }
+  });
+
+  // Render Debrief (only once both parts solved & decrypted)
+  if (decryptedDebrief) {
+    const debriefSlot = sheet.querySelector<HTMLElement>('#debrief-slot')!;
+    const shareStr = buildShareString(door, part2.type);
+    const refsHtml = decryptedDebrief.references
+      .map(
+        (r) =>
+          `<a class="btn-control" href="${escapeHtml(r.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(r.label)} ↗</a>`,
+      )
+      .join('');
+
+    debriefSlot.innerHTML = `
+      <section class="debrief">
+        <h3>Door ${dayStr} Complete — 2/2 Stars (${doorPts}/200 pts)</h3>
+        <p>${escapeHtml(decryptedDebrief.summary)}</p>
+        <div class="refs">${refsHtml}</div>
+        <div class="share-bar">
+          <span id="share-text">${escapeHtml(shareStr)}</span>
+          <button class="btn-primary" id="copy-btn" type="button" style="padding:0.42rem 0.85rem; font-size:0.78rem;">Copy Result</button>
+        </div>
+      </section>
+    `;
+
+    const copyBtn = debriefSlot.querySelector<HTMLButtonElement>('#copy-btn');
+    copyBtn?.addEventListener('click', () => {
+      void navigator.clipboard?.writeText(shareStr);
+      copyBtn.textContent = 'Copied ✓';
+      setTimeout(() => {
+        copyBtn.textContent = 'Copy Result';
+      }, 1600);
+    });
+  }
+}
+
+function openDoor(day: number, updateHash = true): void {
+  const door = doorByDay.get(day);
+  if (!door) return;
+  openDoorDay = day;
+  if (updateHash) {
+    const targetHash = `#/day/${String(day).padStart(2, '0')}`;
+    if (window.location.hash !== targetHash) {
+      window.location.hash = targetHash;
+    }
+  }
+  const overlay = document.querySelector<HTMLDivElement>('#overlay');
+  overlay?.classList.remove('hidden');
+  document.body.classList.add('sheet-open');
+  void renderDoorSheet(door);
+}
+
+function closeSheet(): void {
+  openDoorDay = null;
+  document.querySelector<HTMLDivElement>('#overlay')?.classList.add('hidden');
+  document.body.classList.remove('sheet-open');
+  if (window.location.hash.startsWith('#/day/')) {
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+  }
+}
+
+function handleHashRoute(): void {
+  const match = window.location.hash.match(/^#\/day\/(\d{1,2})$/);
+  if (match) {
+    const day = Number(match[1]);
+    if (doorByDay.has(day)) {
+      openDoor(day, false);
+      return;
+    }
+  }
+  if (openDoorDay !== null) {
+    closeSheet();
+  }
+}
+
 function initApp(): void {
   const app = document.querySelector<HTMLDivElement>('#app');
   if (!app) return;
 
-  let themeMode = loadTheme();
-  let snowOn = loadSnow();
-  let activeFilter: Category = 'ALL';
-
   applyTheme(themeMode);
   applySnow(snowOn);
-
-  const pipsMarkup = Array.from({ length: TOTAL_DOORS }, (_, idx) => {
-    const day = idx + 1;
-    return `<div class="pip" title="Dec ${day}: Locked"></div>`;
-  }).join('');
 
   app.innerHTML = `
     <div class="brand-ribbon" aria-hidden="true"></div>
@@ -150,53 +781,7 @@ function initApp(): void {
         </div>
       </section>
 
-      <section class="hero-grid" aria-label="Campaign launch and progress">
-        <article class="spotlight">
-          <div>
-            <div class="meta-strip">
-              <span class="live-pill"><span class="live-dot"></span>PREVIEW · DOOR 01 OPENS DEC 01 UTC</span>
-              <span>UX SANDBOX</span>
-            </div>
-            <h1>Door 01 Unlocks Tomorrow</h1>
-            <p>
-              The Advent of CVE calendar kicks off December 1, 2026 at 00:00 UTC. While the doors are still sealed, try the interactive demo door below to preview the 2-part puzzle flow, scoring, and share card.
-            </p>
-          </div>
-
-          <div class="spotlight-footer">
-            <button class="btn-primary" id="open-demo" type="button">
-              Try Demo Door
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-                <path d="M5 12h14M13 5l7 7-7 7"/>
-              </svg>
-            </button>
-            <span class="cwe-meta">Demo only · Scores reset when real doors open</span>
-          </div>
-        </article>
-
-        <aside class="telemetry">
-          <div>
-            <div class="telemetry-label">Campaign Telemetry</div>
-            <div class="kpi-row">
-              <div class="kpi-main">0 <span>/ 48 ★</span></div>
-              <div class="kpi-pts">0 pts</div>
-            </div>
-            <div class="kpi-sub">100 pts/part (-25/miss, -15/hint)</div>
-            <div class="pip-grid" aria-label="24-day completion overview">${pipsMarkup}</div>
-          </div>
-
-          <div class="telemetry-foot">
-            <span>0 of 24 doors unlocked</span>
-            <a
-              href="https://github.com/e-minguez/advent-of-cve-hackweek-2026/blob/main/CONTRIBUTING.md"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Submit a guest door →
-            </a>
-          </div>
-        </aside>
-      </section>
+      <section class="hero-grid" id="hero-grid" aria-label="Featured challenge and progress"></section>
 
       <div class="toolbar">
         <span class="section-heading">December 2026 Calendar</span>
@@ -213,138 +798,28 @@ function initApp(): void {
 
       <footer class="footer">
         <span>Built for openSUSE Hack Week 2026 · 100% static</span>
-        <a
-          href="https://github.com/e-minguez/advent-of-cve-hackweek-2026"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          github.com/e-minguez/advent-of-cve-hackweek-2026
-        </a>
+        <div class="footer-actions">
+          <button class="link-btn" id="export-btn" type="button">Export Progress</button>
+          <span>·</span>
+          <button class="link-btn" id="import-btn" type="button">Import Progress</button>
+          <span>·</span>
+          <a
+            href="https://github.com/e-minguez/advent-of-cve-hackweek-2026"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            GitHub
+          </a>
+        </div>
       </footer>
     </main>
 
-    <!-- Interactive Demo Slide-Over Sheet -->
     <div class="overlay hidden" id="overlay" role="dialog" aria-modal="true" aria-labelledby="sheet-heading">
-      <div class="sheet">
-        <div class="sheet-head">
-          <div class="sheet-kicker">
-            <span>DEMO DOOR</span>
-            <span>/</span>
-            <span>AI STACK</span>
-            <span>/</span>
-            <span>PREVIEW</span>
-          </div>
-          <button class="btn-control" id="close-sheet" type="button">Esc · Close</button>
-        </div>
-
-        <div class="sheet-title">
-          <h2 id="sheet-heading">The Exposed Model Proxy (Demo)</h2>
-          <p>
-            A teammate added a quick <code>/api/fetch-doc</code> route so users can attach web pages to their RAG prompt.
-            In Kubernetes, this pod can reach internal services and cloud metadata endpoints.
-          </p>
-        </div>
-
-        <div class="score-banner">
-          <span>Scoring: <strong>100 pts</strong> per part · -25 per miss · -15 for hint (min 25)</span>
-          <span>Demo Score: <strong id="door-score">0 / 200 pts</strong></span>
-        </div>
-
-        <section class="step-card" id="part1-card">
-          <div class="step-head">
-            <h3>Part 1 <span class="step-badge">SPOT THE LINE</span></h3>
-            <div style="display:flex; align-items:center; gap:0.6rem;">
-              <span class="pts-pill" id="p1-pts">100 pts available</span>
-              <button class="btn-control" id="hint-btn" type="button" style="padding: 0.28rem 0.65rem; font-size: 0.74rem;">
-                Hint (-15)
-              </button>
-            </div>
-          </div>
-          <div style="font-size: 0.9rem; color: var(--text-secondary);">
-            Click the line that introduces the Server-Side Request Forgery (SSRF) vulnerability:
-          </div>
-
-          <div class="code-frame">
-            <div class="code-bar">
-              <span>proxy/routes/fetch.py</span>
-              <span>Python 3.12</span>
-            </div>
-            <div class="code-lines" id="code-lines"></div>
-          </div>
-
-          <div class="hint-box hidden" id="hint-box">
-            Look for where user-supplied input flows directly into an outbound HTTP client call without scheme, hostname, or IP-range validation.
-          </div>
-          <div class="feedback" id="fb1"></div>
-        </section>
-
-        <div class="part2-locked-banner" id="part2-locked">
-          <span>Part 2 is hidden until you solve Part 1</span>
-          <span>+100 pts</span>
-        </div>
-
-        <section class="step-card hidden" id="part2-card">
-          <div class="step-head">
-            <h3>Part 2 <span class="step-badge">PICK THE FIX</span></h3>
-            <span class="pts-pill" id="p2-pts">100 pts available</span>
-          </div>
-          <div style="font-size: 0.9rem; color: var(--text-secondary);">
-            Users legitimately need to fetch public HTTPS docs, but never loopback, RFC1918, link-local (<code>169.254.169.254</code>), or cluster-internal IPs. Which fix prevents SSRF (including DNS rebinding / redirects)?
-          </div>
-          <div class="choices" id="choices"></div>
-          <div class="feedback" id="fb2"></div>
-        </section>
-
-        <section class="debrief hidden" id="debrief">
-          <h3 id="debrief-title">Demo Complete — 2/2 Stars</h3>
-          <p>
-            Checking only the URL string (e.g. <code>startswith("https://")</code>) is trivially bypassed via DNS pointing to
-            <code>169.254.169.254</code> or a 302 redirect to an internal Kubernetes service. Resolving the IP, rejecting private/link-local
-            ranges, disabling unvalidated redirects, and pairing it with a Kubernetes <strong>NetworkPolicy</strong> / <strong>NeuVector</strong>
-            egress rule gives real defense in depth.
-          </p>
-          <div class="refs">
-            <a class="btn-control" href="https://cwe.mitre.org/data/definitions/918.html" target="_blank" rel="noopener noreferrer">CWE-918 (MITRE) ↗</a>
-            <a class="btn-control" href="https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/" target="_blank" rel="noopener noreferrer">OWASP SSRF Guide ↗</a>
-          </div>
-          <div class="share-bar">
-            <span id="share-text">Advent of CVE 🎄 Demo ⭐⭐ (200/200) | 🔍🟩 🛡️🟩</span>
-            <button class="btn-primary" id="copy-btn" type="button" style="padding: 0.42rem 0.85rem; font-size: 0.78rem;">Copy Result</button>
-          </div>
-        </section>
-      </div>
+      <div class="sheet" id="sheet-content"></div>
     </div>
   `;
 
-  // Render locked 24-door calendar
-  const grid = document.querySelector<HTMLElement>('#calendar-grid');
-  function renderCalendar(): void {
-    if (!grid) return;
-    grid.innerHTML = '';
-    PLACEHOLDER_DOORS.filter((d) => activeFilter === 'ALL' || d.category === activeFilter).forEach((d) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'door locked';
-      btn.disabled = true;
-      btn.setAttribute('aria-label', `Door ${d.day}, locked until December ${d.day}, 2026`);
-      btn.innerHTML = `
-        <div class="door-top">
-          <span class="door-num">${String(d.day).padStart(2, '0')}</span>
-          ${LOCK_ICON}
-        </div>
-        <div class="door-body">
-          <div class="door-title">Unlocks Dec ${String(d.day).padStart(2, '0')}</div>
-        </div>
-        <div class="door-foot">
-          <span class="cat-dot ${d.catClass}"><i></i>${d.category}</span>
-          <span>Dec ${d.day}</span>
-        </div>
-      `;
-      grid.appendChild(btn);
-    });
-  }
-
-  // Filter tabs
+  // Filters
   document.querySelectorAll<HTMLButtonElement>('.filter-tab').forEach((tab) => {
     tab.addEventListener('click', () => {
       document.querySelectorAll<HTMLButtonElement>('.filter-tab').forEach((t) => {
@@ -353,209 +828,61 @@ function initApp(): void {
       });
       tab.classList.add('active');
       tab.setAttribute('aria-selected', 'true');
-      activeFilter = (tab.dataset.cat as Category) || 'ALL';
+      activeFilter = (tab.dataset.cat as FilterCategory) || 'ALL';
       renderCalendar();
     });
   });
 
   // Theme toggle
-  const themeBtn = document.querySelector<HTMLButtonElement>('#theme-btn');
-  const themeLabel = document.querySelector<HTMLSpanElement>('#theme-label');
-  themeBtn?.addEventListener('click', () => {
+  document.querySelector<HTMLButtonElement>('#theme-btn')?.addEventListener('click', () => {
     const nextIdx = (THEME_MODES.indexOf(themeMode) + 1) % THEME_MODES.length;
     themeMode = THEME_MODES[nextIdx];
     applyTheme(themeMode);
-    if (themeLabel) themeLabel.textContent = THEME_LABELS[themeMode];
+    const label = document.querySelector<HTMLSpanElement>('#theme-label');
+    if (label) label.textContent = THEME_LABELS[themeMode];
   });
 
   // Snow toggle
-  const snowBtn = document.querySelector<HTMLButtonElement>('#snow-btn');
-  const snowLabel = document.querySelector<HTMLSpanElement>('#snow-label');
-  snowBtn?.addEventListener('click', () => {
+  document.querySelector<HTMLButtonElement>('#snow-btn')?.addEventListener('click', (e) => {
     snowOn = !snowOn;
     applySnow(snowOn);
-    snowBtn.setAttribute('aria-pressed', String(snowOn));
-    if (snowLabel) snowLabel.textContent = `Snow: ${snowOn ? 'ON' : 'OFF'}`;
+    (e.currentTarget as HTMLButtonElement).setAttribute('aria-pressed', String(snowOn));
+    const label = document.querySelector<HTMLSpanElement>('#snow-label');
+    if (label) label.textContent = `Snow: ${snowOn ? 'ON' : 'OFF'}`;
   });
 
-  // Slide-over sheet open/close with body scroll-lock
+  // Export / Import progress
+  document.querySelector<HTMLButtonElement>('#export-btn')?.addEventListener('click', () => {
+    const code = exportProgress(state);
+    void navigator.clipboard?.writeText(code);
+    window.prompt('Copy your progress code (also copied to clipboard):', code);
+  });
+
+  document.querySelector<HTMLButtonElement>('#import-btn')?.addEventListener('click', () => {
+    const code = window.prompt('Paste your exported progress code:');
+    if (!code) return;
+    const restored = importProgress(code);
+    if (restored) {
+      state = restored;
+      refreshHeaderSections();
+      window.alert('Progress imported successfully!');
+    } else {
+      window.alert('Invalid progress code.');
+    }
+  });
+
+  // Overlay backdrop + Esc
   const overlay = document.querySelector<HTMLDivElement>('#overlay');
-  function openSheet(): void {
-    overlay?.classList.remove('hidden');
-    document.body.classList.add('sheet-open');
-  }
-  function closeSheet(): void {
-    overlay?.classList.add('hidden');
-    document.body.classList.remove('sheet-open');
-  }
-  document.querySelector<HTMLButtonElement>('#open-demo')?.addEventListener('click', openSheet);
-  document.querySelector<HTMLButtonElement>('#close-sheet')?.addEventListener('click', closeSheet);
   overlay?.addEventListener('click', (e) => {
     if (e.target === overlay) closeSheet();
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && overlay && !overlay.classList.contains('hidden')) {
-      closeSheet();
-    }
+    if (e.key === 'Escape' && openDoorDay !== null) closeSheet();
   });
+  window.addEventListener('hashchange', handleHashRoute);
 
-  // Interactive Demo Puzzle State
-  let p1Available = 100;
-  let p2Available = 100;
-  let p1Earned = 0;
-  let p2Earned = 0;
-  let p1Solved = false;
-  let p2Solved = false;
-  let p1HintUsed = false;
-  const p1Tried = new Set<number>();
-  const p2Tried = new Set<number>();
-
-  const doorScoreEl = document.querySelector<HTMLElement>('#door-score');
-  const p1PtsEl = document.querySelector<HTMLElement>('#p1-pts');
-  const p2PtsEl = document.querySelector<HTMLElement>('#p2-pts');
-
-  function refreshScoreUI(): void {
-    if (doorScoreEl) doorScoreEl.textContent = `${p1Earned + p2Earned} / 200 pts`;
-    if (p1PtsEl) {
-      p1PtsEl.textContent = p1Solved ? `+${p1Earned} pts earned` : `${p1Available} pts available`;
-      p1PtsEl.classList.toggle('reduced', !p1Solved && p1Available < 100);
-    }
-    if (p2PtsEl) {
-      p2PtsEl.textContent = p2Solved ? `+${p2Earned} pts earned` : `${p2Available} pts available`;
-      p2PtsEl.classList.toggle('reduced', !p2Solved && p2Available < 100);
-    }
-  }
-
-  const demoCodeLines: Array<{ html: string; ok?: boolean; err?: string }> = [
-    { html: `<span class="tok-dec">@app.post</span>(<span class="tok-str">"/api/fetch-doc"</span>)`, err: 'Route declaration only — the bug happens when handling the URL.' },
-    { html: `<span class="tok-kw">def</span> <span class="tok-fn">fetch_doc</span>(req: DocRequest):`, err: 'Function signature looks standard.' },
-    { html: `    url = req.url.strip()`, err: 'Stripping whitespace is harmless, though it does not validate the destination.' },
-    { html: `    <span class="tok-cm"># Fetch remote context for RAG prompt</span>`, err: 'Just a comment!' },
-    { html: `    resp = requests.<span class="tok-fn">get</span>(url, timeout=5)`, ok: true },
-    { html: `    <span class="tok-kw">return</span> {<span class="tok-str">"content"</span>: resp.text[:4000]}`, err: 'Returning truncated text is fine — the dangerous side-effect already occurred above.' },
-  ];
-
-  const codeContainer = document.querySelector<HTMLDivElement>('#code-lines');
-  const fb1 = document.querySelector<HTMLDivElement>('#fb1');
-  demoCodeLines.forEach((item, idx) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'code-line';
-    btn.innerHTML = `<span class="ln">${idx + 1}</span><code>${item.html}</code>`;
-    btn.addEventListener('click', () => {
-      if (p1Solved) return;
-      if (item.ok) {
-        p1Solved = true;
-        p1Earned = p1Available;
-        btn.classList.add('correct');
-        document.querySelector('#part1-card')?.classList.add('solved');
-        if (fb1) {
-          fb1.className = 'feedback ok';
-          fb1.textContent = `Correct (+${p1Earned} pts) — Line 5 passes an unvalidated user URL directly to requests.get(). Part 2 unlocked below!`;
-        }
-        document.querySelector('#part2-locked')?.classList.add('hidden');
-        document.querySelector('#part2-card')?.classList.remove('hidden');
-        refreshScoreUI();
-      } else {
-        btn.classList.add('wrong');
-        if (!p1Tried.has(idx)) {
-          p1Tried.add(idx);
-          p1Available = Math.max(25, p1Available - 25);
-          refreshScoreUI();
-        }
-        if (fb1) {
-          fb1.className = 'feedback err';
-          fb1.textContent = `Line ${idx + 1} (-25 pts): ${item.err ?? ''}`;
-        }
-      }
-    });
-    codeContainer?.appendChild(btn);
-  });
-
-  const hintBtn = document.querySelector<HTMLButtonElement>('#hint-btn');
-  hintBtn?.addEventListener('click', () => {
-    document.querySelector('#hint-box')?.classList.remove('hidden');
-    if (!p1HintUsed && !p1Solved) {
-      p1HintUsed = true;
-      p1Available = Math.max(25, p1Available - 15);
-      refreshScoreUI();
-      hintBtn.textContent = 'Hint shown';
-      hintBtn.disabled = true;
-    }
-  });
-
-  const fixOptions: Array<{ html: string; ok: boolean; why: string }> = [
-    {
-      html: `<span class="diff-add">+ if not url.startswith("https://"): raise HTTPException(400)</span>\n  resp = requests.get(url, timeout=5)`,
-      ok: false,
-      why: 'Scheme-only check still allows HTTPS to internal services or a 302 redirect to http://169.254.169.254.',
-    },
-    {
-      html: `<span class="diff-add">+ ip = resolve_and_validate_public_ip(url)  # reject RFC1918/loopback/link-local</span>\n<span class="diff-add">+ resp = safe_get(url, pinned_ip=ip, allow_redirects=False, timeout=5)</span>`,
-      ok: true,
-      why: 'Validating resolved IPs, pinning the connection (preventing DNS rebinding), and disabling open redirects closes the SSRF.',
-    },
-    {
-      html: `<span class="diff-add">+ if "169.254" in url or "localhost" in url: raise HTTPException(400)</span>\n  resp = requests.get(url, timeout=5)`,
-      ok: false,
-      why: 'String blocklists are trivially bypassed with IPv6 (::1), decimal/hex IPs, or a custom DNS A record.',
-    },
-  ];
-
-  const choicesEl = document.querySelector<HTMLDivElement>('#choices');
-  const fb2 = document.querySelector<HTMLDivElement>('#fb2');
-  fixOptions.forEach((opt, idx) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'choice';
-    btn.innerHTML = `<pre style="margin:0; font:inherit; white-space:pre-wrap;">${opt.html}</pre>`;
-    btn.addEventListener('click', () => {
-      if (p2Solved) return;
-      if (opt.ok) {
-        p2Solved = true;
-        p2Earned = p2Available;
-        btn.classList.add('correct');
-        document.querySelector('#part2-card')?.classList.add('solved');
-        if (fb2) {
-          fb2.className = 'feedback ok';
-          fb2.textContent = `Correct (+${p2Earned} pts) — ${opt.why}`;
-        }
-        refreshScoreUI();
-        const total = p1Earned + p2Earned;
-        const s1 = p1Earned === 100 ? '🟩' : '🟨';
-        const s2 = p2Earned === 100 ? '🟩' : '🟨';
-        const titleEl = document.querySelector('#debrief-title');
-        const shareEl = document.querySelector('#share-text');
-        if (titleEl) titleEl.textContent = `Demo Complete — 2/2 Stars (${total}/200 pts)`;
-        if (shareEl) shareEl.textContent = `Advent of CVE 🎄 Demo ⭐⭐ (${total}/200) | 🔍${s1} 🛡️${s2}`;
-        document.querySelector('#debrief')?.classList.remove('hidden');
-      } else {
-        btn.classList.add('wrong');
-        if (!p2Tried.has(idx)) {
-          p2Tried.add(idx);
-          p2Available = Math.max(25, p2Available - 25);
-          refreshScoreUI();
-        }
-        if (fb2) {
-          fb2.className = 'feedback err';
-          fb2.textContent = `Not quite (-25 pts): ${opt.why}`;
-        }
-      }
-    });
-    choicesEl?.appendChild(btn);
-  });
-
-  const copyBtn = document.querySelector<HTMLButtonElement>('#copy-btn');
-  copyBtn?.addEventListener('click', () => {
-    const text = document.querySelector('#share-text')?.textContent ?? '';
-    navigator.clipboard?.writeText(text);
-    copyBtn.textContent = 'Copied ✓';
-    setTimeout(() => {
-      copyBtn.textContent = 'Copy Result';
-    }, 1600);
-  });
-
-  renderCalendar();
+  refreshHeaderSections();
+  handleHashRoute();
 }
 
 initApp();

@@ -1,0 +1,318 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import YAML from 'yaml';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '..');
+const OUT_FILE = path.join(ROOT, 'src', 'generated', 'doors.json');
+
+const VALID_CATEGORIES = new Set(['Linux', 'Cloud-Native', 'AI Stack', 'Triage']);
+const VALID_DIFFICULTIES = new Set(['Easy', 'Medium', 'Hard']);
+const VALID_TYPES = new Set(['spot-the-line', 'signal-or-noise', 'pick-the-fix', 'forensics']);
+
+const DEFAULT_THEME_CYCLE = ['Linux', 'Triage', 'Cloud-Native', 'AI Stack'];
+
+function normalizeAnswer(value) {
+  return String(value).trim().toLowerCase();
+}
+
+function sha256Buffer(input) {
+  return crypto.createHash('sha256').update(input, 'utf8').digest();
+}
+
+function sha256Hex(input) {
+  return crypto.createHash('sha256').update(input, 'utf8').digest('hex');
+}
+
+function encryptJson(payload, keyBuffer) {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', keyBuffer, iv);
+  const plaintext = Buffer.from(JSON.stringify(payload), 'utf8');
+  const encrypted = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  // WebCrypto AES-GCM expects ciphertext || tag concatenated
+  const combined = Buffer.concat([encrypted, tag]);
+  return {
+    iv: iv.toString('base64'),
+    ct: combined.toString('base64'),
+  };
+}
+
+function resolveContentDir() {
+  const candidates = [
+    process.env.CONTENT_DIR ? path.resolve(ROOT, process.env.CONTENT_DIR) : null,
+    path.join(ROOT, 'content-private', 'days'),
+    path.resolve(ROOT, '..', 'advent-of-cve-content', 'days'),
+    path.join(ROOT, 'content', 'days'),
+  ].filter(Boolean);
+
+  for (const dir of candidates) {
+    if (fs.existsSync(dir) && fs.statSync(dir).isDirectory()) {
+      return dir;
+    }
+  }
+  return null;
+}
+
+function getMaxUnlockedDay() {
+  if (process.env.PREVIEW_ALL === '1' || process.env.PREVIEW_ALL === 'true') {
+    return 24;
+  }
+  const now = process.env.OVERRIDE_DATE ? new Date(process.env.OVERRIDE_DATE) : new Date();
+  if (Number.isNaN(now.getTime())) {
+    throw new Error(`Invalid OVERRIDE_DATE: ${process.env.OVERRIDE_DATE}`);
+  }
+  const year = now.getUTCFullYear();
+  const month = now.getUTCMonth() + 1; // 1-12
+  const day = now.getUTCDate();
+
+  if (year < 2026 || (year === 2026 && month < 12)) {
+    return 0;
+  }
+  if (year > 2026) {
+    return 24;
+  }
+  return Math.min(24, day);
+}
+
+function assert(cond, msg) {
+  if (!cond) {
+    throw new Error(msg);
+  }
+}
+
+function validatePart(part, label, file) {
+  assert(part && typeof part === 'object', `${file}: ${label} must be an object`);
+  assert(VALID_TYPES.has(part.type), `${file}: ${label}.type must be one of ${[...VALID_TYPES].join(', ')}`);
+  assert(typeof part.prompt === 'string' && part.prompt.trim().length > 0, `${file}: ${label}.prompt is required`);
+
+  if (part.type === 'spot-the-line') {
+    assert(typeof part.filename === 'string' && part.filename.length > 0, `${file}: ${label}.filename is required`);
+    assert(typeof part.language === 'string' && part.language.length > 0, `${file}: ${label}.language is required`);
+    assert(typeof part.code === 'string' && part.code.trim().length > 0, `${file}: ${label}.code is required`);
+    const lines = part.code.replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n');
+    assert(
+      Number.isInteger(part.correctLine) && part.correctLine >= 1 && part.correctLine <= lines.length,
+      `${file}: ${label}.correctLine must be between 1 and ${lines.length}`,
+    );
+    return {
+      answer: String(part.correctLine),
+      publicData: {
+        type: 'spot-the-line',
+        prompt: part.prompt,
+        hint: part.hint ?? null,
+        filename: part.filename,
+        language: part.language,
+        lines,
+      },
+    };
+  }
+
+  if (part.type === 'signal-or-noise') {
+    assert(part.alert && typeof part.alert === 'object', `${file}: ${label}.alert is required`);
+    assert(typeof part.alert.cve === 'string', `${file}: ${label}.alert.cve is required`);
+    assert(typeof part.alert.severity === 'string', `${file}: ${label}.alert.severity is required`);
+    assert(typeof part.alert.package === 'string', `${file}: ${label}.alert.package is required`);
+    assert(typeof part.alert.summary === 'string', `${file}: ${label}.alert.summary is required`);
+    assert(typeof part.alert.context === 'string', `${file}: ${label}.alert.context is required`);
+    assert(Array.isArray(part.options) && part.options.length >= 2, `${file}: ${label}.options needs >= 2 items`);
+    const ids = new Set();
+    for (const opt of part.options) {
+      assert(typeof opt.id === 'string' && opt.id.length > 0, `${file}: ${label}.options[].id is required`);
+      assert(typeof opt.label === 'string' && opt.label.length > 0, `${file}: ${label}.options[].label is required`);
+      ids.add(opt.id);
+    }
+    assert(ids.has(part.correctOption), `${file}: ${label}.correctOption must match an option id`);
+    return {
+      answer: part.correctOption,
+      publicData: {
+        type: 'signal-or-noise',
+        prompt: part.prompt,
+        hint: part.hint ?? null,
+        alert: {
+          cve: part.alert.cve,
+          severity: part.alert.severity,
+          package: part.alert.package,
+          summary: part.alert.summary,
+          context: part.alert.context,
+        },
+        options: part.options.map((o) => ({ id: o.id, label: o.label })),
+      },
+    };
+  }
+
+  if (part.type === 'pick-the-fix') {
+    assert(Array.isArray(part.options) && part.options.length >= 2, `${file}: ${label}.options needs >= 2 items`);
+    const ids = new Set();
+    for (const opt of part.options) {
+      assert(typeof opt.id === 'string' && opt.id.length > 0, `${file}: ${label}.options[].id is required`);
+      assert(typeof opt.code === 'string' && opt.code.length > 0, `${file}: ${label}.options[].code is required`);
+      ids.add(opt.id);
+    }
+    assert(ids.has(part.correctOption), `${file}: ${label}.correctOption must match an option id`);
+    return {
+      answer: part.correctOption,
+      publicData: {
+        type: 'pick-the-fix',
+        prompt: part.prompt,
+        hint: part.hint ?? null,
+        options: part.options.map((o) => ({
+          id: o.id,
+          label: o.label ?? null,
+          code: o.code.replace(/\r\n/g, '\n').replace(/\n$/, ''),
+        })),
+      },
+    };
+  }
+
+  // forensics
+  assert(typeof part.artifactTitle === 'string' && part.artifactTitle.length > 0, `${file}: ${label}.artifactTitle is required`);
+  assert(typeof part.artifact === 'string' && part.artifact.length > 0, `${file}: ${label}.artifact is required`);
+  assert(typeof part.answer === 'string' && part.answer.trim().length > 0, `${file}: ${label}.answer is required`);
+  return {
+    answer: part.answer,
+    publicData: {
+      type: 'forensics',
+      prompt: part.prompt,
+      hint: part.hint ?? null,
+      artifactTitle: part.artifactTitle,
+      artifact: part.artifact.replace(/\r\n/g, '\n').replace(/\n$/, ''),
+      placeholder: part.placeholder ?? 'Enter answer...',
+    },
+  };
+}
+
+function validateAndCompileDoor(raw, file) {
+  assert(raw && typeof raw === 'object', `${file}: YAML root must be an object`);
+  assert(Number.isInteger(raw.day) && raw.day >= 1 && raw.day <= 24, `${file}: day must be integer 1..24`);
+  assert(typeof raw.title === 'string' && raw.title.trim().length > 0, `${file}: title is required`);
+  assert(VALID_CATEGORIES.has(raw.category), `${file}: category must be one of ${[...VALID_CATEGORIES].join(', ')}`);
+  assert(VALID_DIFFICULTIES.has(raw.difficulty), `${file}: difficulty must be one of ${[...VALID_DIFFICULTIES].join(', ')}`);
+  assert(typeof raw.author === 'string' && raw.author.trim().length > 0, `${file}: author is required`);
+  assert(typeof raw.briefing === 'string' && raw.briefing.trim().length > 0, `${file}: briefing is required`);
+
+  const p1 = validatePart(raw.part1, 'part1', file);
+  const p2 = validatePart(raw.part2, 'part2', file);
+
+  assert(raw.debrief && typeof raw.debrief === 'object', `${file}: debrief is required`);
+  assert(typeof raw.debrief.summary === 'string' && raw.debrief.summary.trim().length > 0, `${file}: debrief.summary is required`);
+  assert(Array.isArray(raw.debrief.references) && raw.debrief.references.length >= 1, `${file}: debrief.references needs >= 1 link`);
+  for (const ref of raw.debrief.references) {
+    assert(typeof ref.label === 'string' && ref.label.length > 0, `${file}: reference.label is required`);
+    assert(typeof ref.url === 'string' && /^https:\/\//.test(ref.url), `${file}: reference.url must be https://`);
+  }
+
+  // Cryptographic sealing:
+  // Part 1 answer -> key1 -> decrypts Part 2
+  // Part 2 answer -> key2 -> decrypts Debrief
+  const salt1 = crypto.randomBytes(16).toString('hex');
+  const key1 = sha256Buffer(`${salt1}:${normalizeAnswer(p1.answer)}`);
+  const verifyHash1 = sha256Hex(`verify:${key1.toString('hex')}`);
+
+  const salt2 = crypto.randomBytes(16).toString('hex');
+  const key2 = sha256Buffer(`${salt2}:${normalizeAnswer(p2.answer)}`);
+  const verifyHash2 = sha256Hex(`verify:${key2.toString('hex')}`);
+
+  const debriefPayload = {
+    summary: raw.debrief.summary.trim(),
+    part2SuccessNote: raw.part2.successNote ?? 'Correct!',
+    references: raw.debrief.references.map((r) => ({ label: r.label, url: r.url })),
+  };
+
+  const encryptedDebrief = encryptJson(debriefPayload, key2);
+
+  const part2SealedPayload = {
+    part1SuccessNote: raw.part1.successNote ?? 'Correct! Part 2 unlocked.',
+    part2: {
+      ...p2.publicData,
+      salt: salt2,
+      verifyHash: verifyHash2,
+      encryptedDebrief,
+    },
+  };
+
+  const encryptedPart2 = encryptJson(part2SealedPayload, key1);
+
+  return {
+    day: raw.day,
+    title: raw.title.trim(),
+    category: raw.category,
+    difficulty: raw.difficulty,
+    author: raw.author.trim(),
+    cve: raw.cve ?? null,
+    cwe: raw.cwe ?? null,
+    briefing: raw.briefing.trim(),
+    part1: {
+      ...p1.publicData,
+      salt: salt1,
+      verifyHash: verifyHash1,
+      encryptedPart2,
+    },
+  };
+}
+
+function main() {
+  const validateOnly = process.argv.includes('--validate-only');
+  const contentDir = resolveContentDir();
+  const maxUnlockedDay = getMaxUnlockedDay();
+  const previewAll = process.env.PREVIEW_ALL === '1' || process.env.PREVIEW_ALL === 'true';
+
+  const compiledByDay = new Map();
+  const categoryByDay = new Map();
+
+  if (contentDir) {
+    const files = fs
+      .readdirSync(contentDir)
+      .filter((f) => /^\d{2}\.ya?ml$/.test(f))
+      .sort();
+
+    for (const file of files) {
+      const fullPath = path.join(contentDir, file);
+      const parsed = YAML.parse(fs.readFileSync(fullPath, 'utf8'));
+      const compiled = validateAndCompileDoor(parsed, file);
+      assert(!compiledByDay.has(compiled.day), `Duplicate day ${compiled.day} in ${file}`);
+      compiledByDay.set(compiled.day, compiled);
+      categoryByDay.set(compiled.day, compiled.category);
+    }
+    console.log(`[prepare-content] Validated ${compiledByDay.size} door(s) from ${contentDir}`);
+  } else {
+    console.log('[prepare-content] No content directory found — generating empty locked calendar');
+  }
+
+  if (validateOnly) {
+    console.log('[prepare-content] Validation passed.');
+    return;
+  }
+
+  // Only emit full compiled doors for days <= maxUnlockedDay
+  const unlockedDoors = [];
+  const schedule = [];
+
+  for (let day = 1; day <= 24; day++) {
+    const cat = categoryByDay.get(day) ?? DEFAULT_THEME_CYCLE[(day - 1) % DEFAULT_THEME_CYCLE.length];
+    const hasContent = compiledByDay.has(day);
+    const unlocked = hasContent && day <= maxUnlockedDay;
+    schedule.push({ day, category: cat, unlocked });
+    if (unlocked) {
+      unlockedDoors.push(compiledByDay.get(day));
+    }
+  }
+
+  const bundle = {
+    generatedAt: new Date().toISOString(),
+    previewMode: previewAll,
+    maxUnlockedDay,
+    schedule,
+    doors: unlockedDoors,
+  };
+
+  fs.mkdirSync(path.dirname(OUT_FILE), { recursive: true });
+  fs.writeFileSync(OUT_FILE, JSON.stringify(bundle, null, 2) + '\n', 'utf8');
+  console.log(
+    `[prepare-content] Wrote ${OUT_FILE} (${unlockedDoors.length} unlocked door(s), maxUnlockedDay=${maxUnlockedDay}, preview=${previewAll})`,
+  );
+}
+
+main();
