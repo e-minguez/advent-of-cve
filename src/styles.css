@@ -1031,6 +1031,16 @@ body.no-snow .snow {
   align-items: center;
   gap: 0.65rem;
 }
+.counter-link {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+}
+.counter-link img {
+  display: block;
+  height: 20px;
+  border-radius: 3px;
+}
 .link-btn {
   background: none;
   border: 0;

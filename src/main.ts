@@ -866,6 +866,21 @@ function initApp(): void {
           >
             GitHub
           </a>
+          <span>·</span>
+          <a
+            href="https://librecounter.org/referer/show"
+            target="_blank"
+            rel="noopener"
+            class="counter-link"
+            title="Public visitor counter via LibreCounter"
+          >
+            <img
+              src="https://librecounter.org/oldStyle.svg"
+              referrerpolicy="unsafe-url"
+              alt="LibreCounter visitor count"
+              height="20"
+            />
+          </a>
         </div>
       </footer>
     </main>
