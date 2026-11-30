@@ -852,7 +852,7 @@ function initApp(): void {
           >
             openSUSE Hack Week 2026
           </a>
-          · 100% static
+          · 100% static · Built with AI (Gemini 4 Neon)
         </span>
         <div class="footer-actions">
           <button class="link-btn" id="export-btn" type="button">Export Progress</button>
