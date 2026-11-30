@@ -186,7 +186,7 @@ function validatePart(part, label, file) {
 
 function validateAndCompileDoor(raw, file) {
   assert(raw && typeof raw === 'object', `${file}: YAML root must be an object`);
-  assert(Number.isInteger(raw.day) && raw.day >= 1 && raw.day <= 24, `${file}: day must be integer 1..24`);
+  assert(Number.isInteger(raw.day) && raw.day >= 0 && raw.day <= 24, `${file}: day must be integer 0..24`);
   assert(typeof raw.title === 'string' && raw.title.trim().length > 0, `${file}: title is required`);
   assert(VALID_CATEGORIES.has(raw.category), `${file}: category must be one of ${[...VALID_CATEGORIES].join(', ')}`);
   assert(VALID_DIFFICULTIES.has(raw.difficulty), `${file}: difficulty must be one of ${[...VALID_DIFFICULTIES].join(', ')}`);
@@ -286,7 +286,10 @@ function main() {
     return;
   }
 
-  // Only emit full compiled doors for days <= maxUnlockedDay
+  // Day 00 (optional warm-up/practice door) is always unlocked and separate from the 24-day campaign
+  const practiceDoor = compiledByDay.get(0) ?? null;
+
+  // Only emit full compiled doors for days 1..24 where day <= maxUnlockedDay
   const unlockedDoors = [];
   const schedule = [];
 
@@ -304,6 +307,7 @@ function main() {
     generatedAt: new Date().toISOString(),
     previewMode: previewAll,
     maxUnlockedDay,
+    practiceDoor,
     schedule,
     doors: unlockedDoors,
   };
@@ -311,7 +315,7 @@ function main() {
   fs.mkdirSync(path.dirname(OUT_FILE), { recursive: true });
   fs.writeFileSync(OUT_FILE, JSON.stringify(bundle, null, 2) + '\n', 'utf8');
   console.log(
-    `[prepare-content] Wrote ${OUT_FILE} (${unlockedDoors.length} unlocked door(s), maxUnlockedDay=${maxUnlockedDay}, preview=${previewAll})`,
+    `[prepare-content] Wrote ${OUT_FILE} (${unlockedDoors.length} unlocked door(s), practiceDoor=${Boolean(practiceDoor)}, maxUnlockedDay=${maxUnlockedDay}, preview=${previewAll})`,
   );
 }
 

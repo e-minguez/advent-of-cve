@@ -3,7 +3,7 @@
 > **24 Days of Real-World Vulnerabilities, Triage & Fixes**  
 > An openSUSE Hack Week project: an Advent-of-Code-style daily security puzzle calendar (Dec 1–24, 2026).
 
-- **Live Site:** https://eduardominguez.es/advent-of-cve-hackweek-2026/
+- **Live Site:** https://adventofcve.com/
 - **Project Plan:** [`PLAN.md`](./PLAN.md)
 - **UI & UX Guidelines:** [`UI_GUIDELINES.md`](./UI_GUIDELINES.md)
 - **Contributing a Guest Door:** [`CONTRIBUTING.md`](./CONTRIBUTING.md)

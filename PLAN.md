@@ -41,7 +41,7 @@ An architectural, editorial holiday aesthetic grounded in official **SUSE** (`br
 
 ## 3. Technical Architecture
 
-- **Framework**: Lightweight static web app (**Vite + TypeScript + vanilla CSS**—minimal dependencies, fast builds, subpath `/advent-of-cve-hackweek-2026/`).
+- **Framework**: Lightweight static web app (**Vite + TypeScript + vanilla CSS**—minimal dependencies, fast builds, served at `https://adventofcve.com/`).
 - **Content-driven engine**: Each day lives in a single declarative file under `content/days/01.yaml` … `content/days/24.yaml` (validated at build time against a JSON Schema / Zod schema).
 - **Date-gated unlocking**:
   - Doors unlock automatically at `00:00 UTC` on their December date (Dec 1–24, 2026).

@@ -30,6 +30,9 @@ import type {
 
 const bundle = rawBundle as unknown as CompiledBundle;
 const doorByDay = new Map<number, CompiledDoor>(bundle.doors.map((d) => [d.day, d]));
+if (bundle.practiceDoor) {
+  doorByDay.set(0, bundle.practiceDoor);
+}
 
 const THEME_KEY = 'advent-of-cve:theme';
 const SNOW_KEY = 'advent-of-cve:snow';
@@ -130,12 +133,44 @@ function buildShareString(door: CompiledDoor, part2Type: BlockType | null): stri
   const e2 = part2Type ? BLOCK_EMOJI[part2Type] : '🛡️';
   const s2 = dp.part2.earned === 100 ? '🟩' : '🟨';
   const dayLabel = String(door.day).padStart(2, '0');
-  return `Advent of CVE 🎄 Day ${dayLabel} ⭐⭐ (${total}/200) | ${e1}${s1} ${e2}${s2}`;
+  const suffix = door.day === 0 ? ' (Warm-Up)' : '';
+  return `Advent of CVE 🎄 Day ${dayLabel}${suffix} ⭐⭐ (${total}/200) | ${e1}${s1} ${e2}${s2}`;
 }
 
 function renderSpotlight(): string {
   const latest = getLatestUnlockedDoor();
   if (!latest) {
+    if (bundle.practiceDoor) {
+      const p = bundle.practiceDoor;
+      const dp = state.days[0];
+      const stars = getDayStars(dp);
+      const ctaLabel =
+        stars === 2 ? 'Review Day 00 (Warm-Up)' : stars === 1 ? 'Continue Day 00' : 'Try Day 00 (Warm-Up)';
+      const metaTail = [p.cve, p.cwe].filter(Boolean).join(' · ') || 'Practice door · Unscored';
+      return `
+        <article class="spotlight">
+          <div>
+            <div class="meta-strip">
+              <span class="live-pill"><span class="live-dot"></span>WARM-UP · ALWAYS OPEN</span>
+              <span>DOOR 01 OPENS DEC 01 UTC</span>
+              <span>·</span>
+              <span>UNSCORED PRACTICE</span>
+            </div>
+            <h1>Day 00: ${escapeHtml(p.title)}</h1>
+            <p>${escapeHtml(p.briefing)}</p>
+          </div>
+          <div class="spotlight-footer">
+            <button class="btn-primary" id="open-featured" type="button" data-day="0">
+              ${ctaLabel}
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+                <path d="M5 12h14M13 5l7 7-7 7"/>
+              </svg>
+            </button>
+            <span class="cwe-meta">${escapeHtml(metaTail)}</span>
+          </div>
+        </article>
+      `;
+    }
     return `
       <article class="spotlight">
         <div>
@@ -153,7 +188,7 @@ function renderSpotlight(): string {
           <a
             class="btn-primary"
             style="text-decoration:none;"
-            href="https://github.com/e-minguez/advent-of-cve-hackweek-2026/blob/main/CONTRIBUTING.md"
+            href="https://github.com/e-minguez/advent-of-cve/blob/main/CONTRIBUTING.md"
             target="_blank"
             rel="noopener noreferrer"
           >
@@ -230,7 +265,7 @@ function renderTelemetry(): string {
       <div class="telemetry-foot">
         <span>${totals.completedDoors} of ${bundle.doors.length} unlocked solved</span>
         <a
-          href="https://github.com/e-minguez/advent-of-cve-hackweek-2026/blob/main/CONTRIBUTING.md"
+          href="https://github.com/e-minguez/advent-of-cve/blob/main/CONTRIBUTING.md"
           target="_blank"
           rel="noopener noreferrer"
         >
@@ -308,7 +343,7 @@ function refreshHeaderSections(): void {
     const featBtn = hero.querySelector<HTMLButtonElement>('#open-featured');
     featBtn?.addEventListener('click', () => {
       const day = Number(featBtn.dataset.day);
-      if (day) openDoor(day);
+      if (!Number.isNaN(day)) openDoor(day);
     });
   }
   renderCalendar();
@@ -481,10 +516,14 @@ async function renderDoorSheet(door: CompiledDoor): Promise<void> {
   const p2Avail = calcAvailablePoints(dp.part2);
   const doorPts = getDayPoints(dp);
 
+  const isPractice = door.day === 0;
+  const doorLabel = isPractice ? 'WARM-UP (DAY 00)' : `DOOR ${dayStr}`;
+  const scoreLabel = isPractice ? 'Practice Score (unscored)' : 'Door Score';
+
   sheet.innerHTML = `
     <div class="sheet-head">
       <div class="sheet-kicker">
-        <span>DOOR ${dayStr}</span>
+        <span>${doorLabel}</span>
         <span>/</span>
         <span>${escapeHtml(door.category.toUpperCase())}</span>
         <span>/</span>
@@ -500,7 +539,7 @@ async function renderDoorSheet(door: CompiledDoor): Promise<void> {
 
     <div class="score-banner">
       <span>Scoring: <strong>100 pts</strong>/part · -25/miss · -15/hint (min 25)</span>
-      <span>Door Score: <strong>${doorPts} / 200 pts</strong></span>
+      <span>${scoreLabel}: <strong>${doorPts} / 200 pts</strong></span>
     </div>
 
     <section class="step-card ${dp.part1.solved ? 'solved' : ''}" id="part1-slot"></section>
@@ -784,7 +823,14 @@ function initApp(): void {
       <section class="hero-grid" id="hero-grid" aria-label="Featured challenge and progress"></section>
 
       <div class="toolbar">
-        <span class="section-heading">December 2026 Calendar</span>
+        <div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+          <span class="section-heading">December 2026 Calendar</span>
+          ${
+            bundle.practiceDoor
+              ? `<button class="btn-control" id="open-warmup-btn" type="button" style="padding:0.28rem 0.65rem; font-size:0.74rem;">Warm-Up (Day 00)</button>`
+              : ''
+          }
+        </div>
         <div class="filters" id="filters" role="tablist" aria-label="Filter doors by theme">
           <button class="filter-tab active" data-cat="ALL" role="tab" aria-selected="true">All (24)</button>
           <button class="filter-tab" data-cat="Linux" role="tab" aria-selected="false">Linux</button>
@@ -804,7 +850,7 @@ function initApp(): void {
           <button class="link-btn" id="import-btn" type="button">Import Progress</button>
           <span>·</span>
           <a
-            href="https://github.com/e-minguez/advent-of-cve-hackweek-2026"
+            href="https://github.com/e-minguez/advent-of-cve"
             target="_blank"
             rel="noopener noreferrer"
           >
@@ -818,6 +864,11 @@ function initApp(): void {
       <div class="sheet" id="sheet-content"></div>
     </div>
   `;
+
+  // Warm-up button in toolbar
+  document.querySelector<HTMLButtonElement>('#open-warmup-btn')?.addEventListener('click', () => {
+    openDoor(0);
+  });
 
   // Filters
   document.querySelectorAll<HTMLButtonElement>('.filter-tab').forEach((tab) => {

@@ -99,6 +99,7 @@ export interface CompiledBundle {
   generatedAt: string;
   previewMode: boolean;
   maxUnlockedDay: number;
+  practiceDoor: CompiledDoor | null;
   schedule: ScheduleSlot[];
   doors: CompiledDoor[];
 }

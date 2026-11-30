@@ -8,7 +8,7 @@ Instructions for AI coding agents and contributors working on **Advent of CVE**.
 
 **Advent of CVE** is a 100% static, Advent-of-Code-style daily security puzzle calendar (Dec 1–24) built for openSUSE Hack Week and the openSUSE/SUSE community.
 
-- **Hosting**: GitHub Pages (static build only — **no backend, no server-side runtime, no external API keys**; subpath `/advent-of-cve-hackweek-2026/`).
+- **Hosting**: GitHub Pages (static build only — **no backend, no server-side runtime, no external API keys**; custom domain `https://adventofcve.com/`).
 - **Core Concept**: 24 daily doors, each with **Part 1 ⭐ (100 pts)** and **Part 2 ⭐ (100 pts)** built from 4 reusable interactive puzzle blocks (`spot-the-line`, `signal-or-noise`, `pick-the-fix`, `forensics`), for **48 stars / 4,800 pts total**.
 - **Scoring & Honor System**: No login, no backend, no public leaderboard. Progress is saved locally in `localStorage`. Each part starts at `100 pts` (`-25 pts` per distinct wrong attempt, floor `25 pts`; `-15 pts` for optional hint).
 - **Audience**: Open to the public/openSUSE community; tailored to resonate with SUSE engineers, SEs, presales, cloud-native/Rancher, and AI-stack practitioners.
@@ -72,6 +72,6 @@ The aesthetic is **Architectural SUSE × openSUSE × Holiday**, grounded in offi
 Before finishing any implementation or content PR:
 1. Validate all `content/days/*.yaml` files against the door schema.
 2. Run typecheck and production build (`npm run typecheck && npm run build`) and verify zero errors.
-3. Verify the static build works under the GitHub Pages subpath (`/advent-of-cve-hackweek-2026/`).
+3. Verify the static build works cleanly at the root custom domain (`https://adventofcve.com/`, `public/CNAME` included in `dist/`).
 4. Test Light, Dark, and Auto themes, desktop and mobile viewports, keyboard navigation, and `localStorage` persistence.
 5. Double-check all CVE IDs, code snippets, and reference links for accuracy and public safety.
