@@ -39,8 +39,8 @@ This public repo includes **Day 00** ([`content/days/00.yaml`](./content/days/00
 Because upcoming campaign doors (`01.yaml`–`24.yaml`) are stored in a **private content repository** and unlocked automatically at `00:01 UTC` each day, **please do not commit your door YAML in a public Pull Request** (otherwise everyone can read the answers early!).
 
 Instead:
-1. Open a quick GitHub Issue (or ping `@e-minguez` on Slack / Matrix) with the **day or topic** you'd like to claim.
-2. Send your validated YAML file directly via Slack / Matrix / email.
+1. Open a quick GitHub Issue (or reach out via [eduardominguez.es](https://eduardominguez.es/)) with the **day or topic** you'd like to claim.
+2. Send your validated YAML file directly via any of the contact channels at [eduardominguez.es](https://eduardominguez.es/).
 3. We'll add it to the private content repo so it unlocks automatically on its scheduled December date with your `@author` credit!
 
 *(Code, UI, accessibility, and documentation improvements are always welcome via regular Pull Requests on this repository!)*

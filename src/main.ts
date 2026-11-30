@@ -134,7 +134,7 @@ function buildShareString(door: CompiledDoor, part2Type: BlockType | null): stri
   const s2 = dp.part2.earned === 100 ? '🟩' : '🟨';
   const dayLabel = String(door.day).padStart(2, '0');
   const suffix = door.day === 0 ? ' (Warm-Up)' : '';
-  return `Advent of CVE 🎄 Day ${dayLabel}${suffix} ⭐⭐ (${total}/200) | ${e1}${s1} ${e2}${s2}`;
+  return `Advent of CVE 🎄 Day ${dayLabel}${suffix} ⭐⭐ (${total}/200) | ${e1}${s1} ${e2}${s2} — https://adventofcve.com/`;
 }
 
 function renderSpotlight(): string {
@@ -815,7 +815,7 @@ function initApp(): void {
         <div class="about-col">
           <h2>100% Static · Honor System</h2>
           <p>
-            There is no login, no backend, and no public leaderboard. Your stars and points are saved locally in this browser — play to learn, avoid blind guessing (<strong>-25 pts/miss</strong>), and paste your spoiler-free result card into Slack/Matrix to compare with teammates.
+            There is no login, no backend, and no public leaderboard. Your stars and points are saved locally in this browser — play to learn, avoid blind guessing (<strong>-25 pts/miss</strong>), and paste your spoiler-free result card into Slack or chat to compare with teammates.
           </p>
         </div>
       </section>

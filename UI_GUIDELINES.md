@@ -13,7 +13,7 @@ This document captures the finalized visual design system, layout architecture, 
   - Sticky 3px top brand ribbon: `linear-gradient(90deg, #73BA25 0%, #30BA78 55%, #FE7C3F 100%)`.
   - Subtle 40px architectural engineering grid backdrop.
   - Seamless, lightweight two-layer parallax SVG snowfall (see §4).
-- **Where emojis ARE used**: Only inside the copyable Wordle-style **Share Card** (`Advent of CVE 🎄 Day 04 ⭐⭐ (200/200) | 🔍🟩 🛡️🟩`) for pasting into Slack/Matrix/Mastodon.
+- **Where emojis ARE used**: Only inside the copyable Wordle-style **Share Card** (`Advent of CVE 🎄 Day 04 ⭐⭐ (200/200) | 🔍🟩 🛡️🟩 — https://adventofcve.com/`) for pasting into Slack, chat, or social media.
 
 ---
 
@@ -97,7 +97,7 @@ Max page width: `1120px`, centered. Vertical flow:
 2. **About & Honor System Box (Permanent, Non-Dismissible)**:
    - Balanced **2-column split** (`1fr 1fr` on desktop with a vertical hairline divider; stacks to `1fr` below `760px`), openSUSE green (`#73BA25`) 3px left border, **no extra internal pill/badge clutter**.
    - Left column: **What is Advent of CVE?** (Dec 1–24, ~3–5 min/day, 2 parts / 200 pts / 2 ★, public patched CVEs across Linux, Cloud-Native, AI Stack, Signal vs. Noise).
-   - Right column: **100% Static · Honor System** (no login, no backend, no public leaderboard, saved locally in `localStorage`, `-25 pts/miss`, copy-paste share card for Slack/Matrix).
+   - Right column: **100% Static · Honor System** (no login, no backend, no public leaderboard, saved locally in `localStorage`, `-25 pts/miss`, copy-paste share card for Slack or chat).
 3. **Hero Bento (`1.65fr 1fr`, stacks below `820px`)**:
    - **Left — Featured / Today's Door Spotlight**: `4px` Jungle Green left bar, `DEC XX · LIVE` Persimmon pill + theme/difficulty/points metadata, title, 2-sentence hook, primary `Open Door XX →` CTA, and CWE/CVE footer note.
    - **Right — Campaign Telemetry**: Total stars (`X / 48 ★`), total points (`XXX pts`), streak & scoring rule summary, **24-day segmented pip bar** (shows locked / today / 1-star half / 2-star full per day), and footer link to contribute a guest door.

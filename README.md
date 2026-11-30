@@ -1,29 +1,112 @@
-# Advent of CVE 🎄
+<div align="center">
 
-> **24 Days of Real-World Vulnerabilities, Triage & Fixes**  
-> An openSUSE Hack Week project: an Advent-of-Code-style daily security puzzle calendar (Dec 1–24, 2026).
+<a href="https://adventofcve.com/">
+  <img src="./public/favicon.svg" alt="Advent of CVE — Geeko in a Santa Hat" width="76" height="76" />
+</a>
 
-- **Live Site:** https://adventofcve.com/
-- **Project Plan:** [`PLAN.md`](./PLAN.md)
-- **UI & UX Guidelines:** [`UI_GUIDELINES.md`](./UI_GUIDELINES.md)
-- **Contributing a Guest Door:** [`CONTRIBUTING.md`](./CONTRIBUTING.md)
-- **Agent / Architecture Guidelines:** [`AGENTS.md`](./AGENTS.md)
+# Advent of CVE
+
+**24 Days of Real-World Vulnerabilities, Triage & Fixes**  
+*An Advent-of-Code-style daily security puzzle calendar (Dec 1–24, 2026) built for the openSUSE & SUSE community.*
+
+[![Play Live](https://img.shields.io/badge/Play_Live-adventofcve.com-30BA78?style=for-the-badge&logo=shield&logoColor=071E1A)](https://adventofcve.com/)
+[![Deploy to GitHub Pages](https://img.shields.io/github/actions/workflow/status/e-minguez/advent-of-cve/deploy.yml?branch=main&style=for-the-badge&label=Pages%20Deploy&color=0C322C)](https://github.com/e-minguez/advent-of-cve/actions/workflows/deploy.yml)
+[![openSUSE Hack Week 26](https://img.shields.io/badge/openSUSE-Hack_Week_26-73BA25?style=for-the-badge&logo=opensuse&logoColor=white)](https://hackweek.opensuse.org/26/projects/advent-of-cve)
+[![100% Static](https://img.shields.io/badge/Hosting-100%25_Static-FE7C3F?style=for-the-badge)](https://adventofcve.com/)
+
+<br />
+
+<a href="https://adventofcve.com/">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/screenshot-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="./docs/screenshot.png" />
+    <img alt="Advent of CVE 2026 — Live Calendar Preview" src="./docs/screenshot-dark.png" width="100%" />
+  </picture>
+</a>
+
+</div>
+
+---
+
+## What is Advent of CVE?
+
+Every day from **December 1 to December 24 at `00:01 UTC`**, a new door unlocks at **[adventofcve.com](https://adventofcve.com/)** with a bite-sized (~3–5 minute) **2-part security puzzle** grounded in **real, publicly patched CVEs**.
+
+Instead of only targeting kernel exploit devs, doors rotate across four tracks so Linux engineers, cloud-native/Rancher practitioners, AI-stack builders, and SEs/presales can all play together:
+
+- **Linux & openSUSE** — Classic & modern OS/library flaws (Shellshock, Heartbleed, privilege escalations, supply-chain bugs).
+- **Cloud-Native** — Container runtimes (`runc`), Kubernetes (`ingress-nginx`), pod hardening, Kubewarden & NeuVector defenses.
+- **AI Stack** — Modern inference & gateway CVEs (Ollama, Open WebUI, vLLM, LiteLLM, SSRF, path traversal, unsafe loading).
+- **Signal vs. Noise (Triage)** — Real-world scanner fatigue: enterprise RPM backports, Linux Kernel CNA noise, and reachability analysis.
+
+> **New here?** Start with **[Day 00: Warm-Up](https://adventofcve.com/#/day/00)** — always open and unscored so you can try the 2-part flow anytime.
+
+---
+
+## Gameplay, Scoring & Honor System
+
+- **48 Stars · 4,800 Points:** Each door has **Part 1 ⭐ (100 pts)** and **Part 2 ⭐ (100 pts)**.
+- **Strict No-Spoilers Flow:** Part 2 is encrypted and hidden until you solve Part 1; the Debrief only unlocks once both parts are solved.
+- **Anti-Guessing Scoring:** Each distinct wrong guess deducts **`-25 pts`** (floor `25 pts/part`), and revealing an optional hint deducts **`-15 pts`**.
+- **100% Static · Honor System:** No login, no backend, no tracking, and no public leaderboard. Progress lives locally in `localStorage` (with one-click **Export / Import** for switching browsers).
+- **Shareable Result Card:** Finishing a door generates a spoiler-free summary you can paste straight into Slack, chat, or social media:
+  ```text
+  Advent of CVE 🎄 Day 04 ⭐⭐ (200/200) | 🔍🟩 🛡️🟩 — https://adventofcve.com/
+  ```
+
+### The 4 Reusable Puzzle Blocks
+| Block | What You Do |
+| :--- | :--- |
+| **`spot-the-line`** | Inspect a syntax-highlighted snippet (C, Python, Go, YAML, Dockerfile, HTTP) and click the vulnerable line. |
+| **`signal-or-noise`** | Read a realistic scanner alert + deployment context and pick the right triage call. |
+| **`pick-the-fix`** | Compare candidate patches, config diffs, or Kubewarden/NeuVector rules and pick the real fix. |
+| **`forensics`** | Analyze a log, `rpm`/`lsmod` output, or SBOM snippet and submit a short hash-verified answer. |
+
+---
+
+## Spoiler-Free Static Architecture
+
+How do you run an Advent calendar on **100% static GitHub Pages** without leaking tomorrow's doors—or today's answers—in a public repo?
+
+1. **Decoupled Content:** Upcoming campaign doors (`01.yaml`–`24.yaml`) live in a private content repository checked out read-only during CI via Deploy Key (`CONTENT_DEPLOY_KEY`). Only the **Day 00 Warm-Up** ([`content/days/00.yaml`](./content/days/00.yaml)) lives in this public repo as a live working example.
+2. **Automated Daily Unlock:** [`.github/workflows/deploy.yml`](./.github/workflows/deploy.yml) runs on a daily cron (`00:01 UTC`, Dec 1–24) and only bundles doors where `day <= today (UTC)`. Future doors literally do not exist in the deployed site.
+3. **Build-Time Crypto Sealing:** [`scripts/prepare-content.mjs`](./scripts/prepare-content.mjs) strips every plaintext answer at build time:
+   - Answers become salted **SHA-256** verification hashes.
+   - **Part 2** is **AES-256-GCM** encrypted using a key derived from Part 1's answer (decrypted in-browser via native `crypto.subtle`).
+   - **Debrief** is **AES-256-GCM** encrypted using a key derived from Part 2's answer.
+
+---
 
 ## Local Development
 
+The public repo includes **Day 00** out of the box, so you can run and test everything locally with zero private keys:
+
 ```bash
 npm install
-npm run dev
+npm run validate    # validate YAML door definitions against the schema
+npm run dev         # preview locally with all local doors unlocked
 ```
 
-## Build & Typecheck
-
+Production checks:
 ```bash
 npm run typecheck
 npm run build
 npm run preview
 ```
 
-## Deployment
+---
 
-Pushing to `main` automatically runs typechecking, builds the static site, and deploys `dist/` to GitHub Pages via [`.github/workflows/deploy.yml`](./.github/workflows/deploy.yml).
+## Contributing & Documentation
+
+Want to submit a **guest door** with your favorite CVE or triage war story (and get `@yourhandle` credited on the door)? Read **[CONTRIBUTING.md](./CONTRIBUTING.md)** — it takes ~15 minutes using [`content/days/_template.yaml`](./content/days/_template.yaml).
+
+- **[PLAN.md](./PLAN.md)** — Project roadmap, architecture, and Hack Week schedule
+- **[UI_GUIDELINES.md](./UI_GUIDELINES.md)** — Official SUSE/openSUSE Light/Dark/Auto tokens, typography (`SUSE` & `SUSE Mono`), seamless parallax snowfall, and UX spec
+- **[CONTRIBUTING.md](./CONTRIBUTING.md)** — Guest door authoring guide
+- **[AGENTS.md](./AGENTS.md)** — Guardrails and conventions for AI coding agents & contributors
+
+---
+
+<div align="center">
+  Built for <a href="https://hackweek.opensuse.org/26/projects/advent-of-cve">openSUSE Hack Week 2026</a> · Public, patched CVEs only · Defensive &amp; educational
+</div>

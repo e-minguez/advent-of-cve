@@ -10,7 +10,7 @@
 - **Playable by everyone in the ecosystem**: Not just kernel C hackers—mixes Linux/openSUSE classics, container & Kubernetes security (Rancher, Kubewarden, NeuVector), AI infrastructure CVEs (vLLM, Ollama, Open WebUI, LiteLLM, MCP), and real-world scanner triage (*Signal vs. Noise*).
 - **Zero-infrastructure hosting**: 100% static site deployed to **GitHub Pages** via GitHub Actions. No backend, no login, no database.
 - **2-Star & Points Rhythm**: Every door (Dec 1–24) has **Part 1 ⭐ (100 pts)** and **Part 2 ⭐ (100 pts)** — **48 stars / 4,800 pts total**. To discourage blind clicking, each distinct wrong attempt deducts **-25 pts** (floor of 25 pts/part) and revealing an optional hint deducts **-15 pts**.
-- **Honor System**: 100% static with no login, no backend, and no public leaderboard. Progress lives locally in `localStorage` and players share spoiler-free Wordle-style result cards in Slack/Matrix.
+- **Honor System**: 100% static with no login, no backend, and no public leaderboard. Progress lives locally in `localStorage` and players share spoiler-free Wordle-style result cards in Slack or chat.
 - **Incremental & community-friendly**: Built so Door 1 can go live on Dec 1, Days 2–7 during Hack Week, and the remaining doors added steadily—or contributed as guest doors via simple PRs.
 - **Defensive & educational**: Focuses on understanding, detecting, mitigating, and triaging *public, patched* vulnerabilities—never weaponization.
 
