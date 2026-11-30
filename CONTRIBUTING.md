@@ -8,9 +8,10 @@ Want to share your favorite classic bug, cloud-native escape, AI-stack vulnerabi
 
 1. **Public & Patched Only**: Only use publicly disclosed, patched vulnerabilities (or clearly labeled educational recreations of well-known vulnerability classes). No embargoed or internal-only data.
 2. **Defensive & Educational**: Focus on *why* the bug happened, *how* to spot it, and *how* to fix or triage it—not on weaponizing it.
-3. **2-Part Structure (2 Stars ⭐ ⭐)**:
-   - **Part 1**: Understand or spot the issue (`spot-the-line`, `signal-or-noise`, or `forensics`).
-   - **Part 2**: Fix, mitigate, or triage it (`pick-the-fix`, `signal-or-noise`, or `forensics`).
+3. **2-Part Structure (2 Stars ⭐ ⭐ · 200 pts)**:
+   - **Part 1 (100 pts)**: Understand or spot the issue (`spot-the-line`, `signal-or-noise`, or `forensics`).
+   - **Part 2 (100 pts)**: Fix, mitigate, or triage it (`pick-the-fix`, `signal-or-noise`, or `forensics`) — **hidden until Part 1 is solved** so there are no spoilers.
+   - Include a concise optional `hint` (`-15 pts` when revealed) and brief wrong-answer explanations (`-25 pts` per distinct miss, floor `25 pts`).
 4. **Short & Punchy**: Keep code/YAML snippets under ~25 lines and debriefs readable in ~1 minute, with links to the real CVE / advisory / commit.
 
 ---

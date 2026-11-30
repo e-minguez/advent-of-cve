@@ -9,49 +9,45 @@
 
 - **Playable by everyone in the ecosystem**: Not just kernel C hackers—mixes Linux/openSUSE classics, container & Kubernetes security (Rancher, Kubewarden, NeuVector), AI infrastructure CVEs (vLLM, Ollama, Open WebUI, LiteLLM, MCP), and real-world scanner triage (*Signal vs. Noise*).
 - **Zero-infrastructure hosting**: 100% static site deployed to **GitHub Pages** via GitHub Actions. No backend, no login, no database.
-- **2-Star Advent of Code rhythm**: Every door (Dec 1–24) has **Part 1 ⭐** (spot/understand the flaw) and **Part 2 ⭐** (fix, mitigate, or triage it in a real deployment), for **48 stars total**.
+- **2-Star & Points Rhythm**: Every door (Dec 1–24) has **Part 1 ⭐ (100 pts)** and **Part 2 ⭐ (100 pts)** — **48 stars / 4,800 pts total**. To discourage blind clicking, each distinct wrong attempt deducts **-25 pts** (floor of 25 pts/part) and revealing an optional hint deducts **-15 pts**.
+- **Honor System**: 100% static with no login, no backend, and no public leaderboard. Progress lives locally in `localStorage` and players share spoiler-free Wordle-style result cards in Slack/Matrix.
 - **Incremental & community-friendly**: Built so Door 1 can go live on Dec 1, Days 2–7 during Hack Week, and the remaining doors added steadily—or contributed as guest doors via simple PRs.
 - **Defensive & educational**: Focuses on understanding, detecting, mitigating, and triaging *public, patched* vulnerabilities—never weaponization.
 
 ---
 
-## 2. Visual Vibe: Geek × openSUSE × Christmas
+## 2. Visual Vibe: Architectural SUSE × openSUSE × Holiday
 
-A cozy, terminal-inspired holiday aesthetic grounded in official **SUSE** (`brand.suse.com`) and **openSUSE** brand tokens:
+An architectural, editorial holiday aesthetic grounded in official **SUSE** (`brand.suse.com`) and **openSUSE** brand tokens—supporting **Auto / Dark / Light** themes (`Auto` by default). See [`UI_GUIDELINES.md`](./UI_GUIDELINES.md) for the complete Light/Dark token tables, SVG Geeko + Santa hat emblem, layout spec, and mobile rules.
 
-### Color Palette
+### Core Brand Tokens
 | Token | Hex | Source | Usage |
 | :--- | :--- | :--- | :--- |
-| `--suse-pine` | `#0C322C` | SUSE Primary | Primary dark background (deep evergreen) |
-| `--suse-pine-deep` | `#07211D` | Derived | Recessed surfaces, code blocks, terminal panels |
-| `--suse-jungle` | `#30BA78` | SUSE Primary | Primary accents, active doors, solved state, links |
-| `--suse-mint` | `#90EBCD` | SUSE Secondary | Highlights, star glows, subtle borders, frosted text |
-| `--opensuse-green` | `#73BA25` | openSUSE Brand | Chameleon / Geeko accents & badges |
-| `--suse-persimmon` | `#FE7C3F` | SUSE Secondary | Holiday warmth, critical CVE badges, warnings, ribbon accents |
-| `--suse-waterhole` | `#2453FF` | SUSE Secondary | Informational badges, "Cloud-Native / AI" tags |
-| `--suse-midnight` | `#192072` | SUSE Secondary | Locked door depth / night-sky accents |
-| `--suse-fog` | `#EFEFEF` | SUSE Neutral | Primary readable light text on Pine backgrounds |
+| `--pine` | `#0C322C` | SUSE Primary | Core brand dark / light-mode primary ink |
+| `--pine-deep` | `#071E1A` | Derived | Dark-mode canvas & deep surfaces |
+| `--jungle` | `#30BA78` | SUSE Primary | Primary CTA, active doors, solved state, structural accents |
+| `--mint` | `#90EBCD` | SUSE Secondary | Dark-mode accents, highlights, syntax functions |
+| `--opensuse` | `#73BA25` | openSUSE Brand | Geeko + Santa hat emblem, About-box bar, Linux category dot |
+| `--persimmon` | `#FE7C3F` | SUSE Secondary | Santa hat, "LIVE" badges, miss/error feedback, Triage dot |
+| `--waterhole` | `#2453FF` | SUSE Secondary | AI Stack category dot & syntax decorators |
 
-### Typography
-- **UI & Headings**: `SUSE` (official open-source typeface on Google Fonts, fallback `system-ui, sans-serif`)
-- **Code, Diffs, Terminal & Calendar Numbers**: `SUSE Mono` (fallback `ui-monospace, SFMono-Regular, Menlo, monospace`)
-
-### Festive Geek Touches
-- Subtle, toggleable ASCII/CSS snowfall (`prefers-reduced-motion` respected).
-- Advent calendar grid styled like a glowing terminal / holiday tree of 24 numbered doors with chameleon/pine ornaments.
-- Wordle-style shareable emoji summary on door completion (e.g., `Advent of CVE 🎄 Day 01 ⭐⭐ | 🔍✅ 🛡️✅`).
+### Typography & Festive Touches
+- **UI & Headings**: `SUSE` (Google Fonts, fallback `system-ui, sans-serif`)
+- **Code, Diffs, Controls & Calendar Numerals**: `SUSE Mono` (`white-space: pre; tab-size: 4` on code blocks)
+- **Snowfall**: Seamless two-layer parallax SVG snowflake pattern (co-prime tile sizes & durations, zero loop jump, theme-aware colors for both Light & Dark modes, `prefers-reduced-motion` aware, manual `Snow: ON/OFF` toggle).
+- **Share Card**: Wordle-style spoiler-free summary on door completion (e.g., `Advent of CVE 🎄 Day 04 ⭐⭐ (200/200) | 🔍🟩 🛡️🟩`).
 
 ---
 
 ## 3. Technical Architecture
 
-- **Framework**: Lightweight static web app (**Vite + TypeScript + vanilla CSS** or **Astro**—keep dependencies minimal and builds fast).
+- **Framework**: Lightweight static web app (**Vite + TypeScript + vanilla CSS**—minimal dependencies, fast builds, subpath `/advent-of-cve-hackweek-2026/`).
 - **Content-driven engine**: Each day lives in a single declarative file under `content/days/01.yaml` … `content/days/24.yaml` (validated at build time against a JSON Schema / Zod schema).
 - **Date-gated unlocking**:
   - Doors unlock automatically at `00:00 UTC` on their December date (Dec 1–24, 2026).
   - Supports a `?preview=all` or dev-mode toggle so authors/reviewers can test upcoming doors locally before merge.
-  - Future doors without content yet gracefully render as "Locked — Coming Dec X" so the 24-door calendar looks complete from Day 1.
-- **Client-side persistence**: Progress, earned stars, streaks, and settings (e.g. snowfall toggle) stored in `localStorage`, with JSON export/import if someone switches browsers.
+  - Future doors without content yet gracefully render as "Unlocks Dec XX" so the 24-door calendar looks complete from Day 1.
+- **Client-side persistence (Honor System)**: Progress, earned stars, points (`0–200` per door), streaks, and settings (`Auto/Dark/Light` theme, snowfall toggle) stored in `localStorage`, with optional export/import if someone switches browsers.
 - **Client-side answer checking**:
   - Interactive selections (line numbers, verdict choice, patch choice) checked locally.
   - Short text/flag answers (for Forensics / optional Podman labs) verified against a **SHA-256 hash** stored in the day file.
@@ -79,12 +75,13 @@ Every door's Part 1 and Part 2 can use any combination of these 4 engine blocks:
    - Player submits a short answer (CVE ID, package version, or lab flag) verified via SHA-256 hash.
 
 ### Door Structure (Every Day)
-- **Header**: Day number, title, category tag (`Linux`, `Cloud-Native`, `AI Stack`, `Triage`, `Classic`), difficulty (`1–3` snowflakes).
+- **Container**: Slide-over puzzle sheet (`#/day/XX` hash-routed, `Esc` / backdrop click to close).
+- **Header**: Day number, title, category (`Linux`, `Cloud-Native`, `AI Stack`, `Triage`), difficulty, author credit, and live score banner (`Door Score: X / 200 pts`).
 - **Briefing**: 2–4 sentences setting the scene.
-- **Part 1 ⭐**: First interactive block.
-- **Part 2 ⭐**: Second interactive block (unlocks after Part 1, or playable in sequence).
+- **Part 1 ⭐ (100 pts)**: First interactive block, with optional `Hint (-15 pts)` and `-25 pts` per distinct wrong attempt (floor `25 pts`).
+- **Part 2 ⭐ (100 pts)**: **Strictly hidden** behind a locked placeholder banner until Part 1 is solved (no spoilers!), with the same scoring rules.
 - **Debrief (Post-Solve)**: Crisp 1-minute explanation of what actually went wrong, why the fix/triage works, and links to the real CVE, upstream commit, and SUSE/openSUSE security advisory where applicable.
-- **Share Button**: Copies a spoiler-free emoji grid to clipboard for Slack / Matrix / Mastodon.
+- **Share Button**: Copies a spoiler-free result card with score to clipboard (`Advent of CVE 🎄 Day 04 ⭐⭐ (200/200) | 🔍🟩 🛡️🟩`).
 
 ---
 
