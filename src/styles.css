@@ -1,0 +1,229 @@
+:root {
+  --suse-pine: #0c322c;
+  --suse-pine-deep: #07211d;
+  --suse-jungle: #30ba78;
+  --suse-mint: #90ebcd;
+  --opensuse-green: #73ba25;
+  --suse-persimmon: #fe7c3f;
+  --suse-waterhole: #2453ff;
+  --suse-midnight: #192072;
+  --suse-fog: #efefef;
+
+  --font-ui: 'SUSE', system-ui, -apple-system, sans-serif;
+  --font-mono: 'SUSE Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: radial-gradient(circle at top, #10423a 0%, var(--suse-pine) 45%, var(--suse-pine-deep) 100%);
+  color: var(--suse-fog);
+  font-family: var(--font-ui);
+  line-height: 1.5;
+}
+
+.shell {
+  position: relative;
+  z-index: 1;
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 2.5rem 1.25rem 4rem;
+}
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 2rem;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--suse-mint);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid rgba(144, 235, 205, 0.3);
+  background: rgba(7, 33, 29, 0.7);
+}
+
+.badge-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--opensuse-green);
+  box-shadow: 0 0 8px var(--opensuse-green);
+}
+
+.btn-ghost {
+  background: rgba(7, 33, 29, 0.7);
+  color: var(--suse-mint);
+  border: 1px solid rgba(144, 235, 205, 0.35);
+  border-radius: 8px;
+  padding: 0.35rem 0.75rem;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.btn-ghost:hover,
+.btn-ghost:focus-visible {
+  border-color: var(--suse-jungle);
+  color: var(--suse-fog);
+  outline: 2px solid var(--suse-jungle);
+  outline-offset: 2px;
+}
+
+.hero {
+  text-align: center;
+  margin-bottom: 2.5rem;
+}
+
+.hero h1 {
+  margin: 0 0 0.5rem;
+  font-size: clamp(2rem, 5vw, 3.25rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.hero h1 .accent {
+  color: var(--suse-jungle);
+}
+
+.hero p {
+  max-width: 620px;
+  margin: 0 auto 1.25rem;
+  color: rgba(239, 239, 239, 0.88);
+  font-size: 1.05rem;
+}
+
+.status-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 0.65rem 1rem;
+  border-radius: 10px;
+  background: rgba(7, 33, 29, 0.85);
+  border: 1px solid rgba(48, 186, 120, 0.35);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+
+.status-bar .warn {
+  color: var(--suse-persimmon);
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 0.9rem;
+}
+
+.door {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 112px;
+  padding: 0.9rem;
+  border-radius: 12px;
+  background: linear-gradient(160deg, rgba(25, 32, 114, 0.32), rgba(7, 33, 29, 0.92));
+  border: 1px solid rgba(144, 235, 205, 0.22);
+  color: var(--suse-fog);
+  text-align: left;
+  font-family: var(--font-mono);
+  cursor: not-allowed;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.door:focus-visible {
+  outline: 2px solid var(--suse-jungle);
+  outline-offset: 2px;
+}
+
+.door-num {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--suse-mint);
+}
+
+.door-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.75rem;
+  color: rgba(239, 239, 239, 0.7);
+}
+
+.door-tag {
+  color: var(--suse-persimmon);
+}
+
+.footer {
+  margin-top: 3rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid rgba(144, 235, 205, 0.18);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: rgba(239, 239, 239, 0.72);
+}
+
+.footer a {
+  color: var(--suse-mint);
+  text-decoration: none;
+}
+
+.footer a:hover {
+  text-decoration: underline;
+}
+
+/* Subtle CSS snowfall */
+.snow-layer {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background-image:
+    radial-gradient(2px 2px at 15% 20%, rgba(144, 235, 205, 0.45) 50%, transparent 51%),
+    radial-gradient(2px 2px at 45% 60%, rgba(239, 239, 239, 0.4) 50%, transparent 51%),
+    radial-gradient(2.5px 2.5px at 75% 30%, rgba(144, 235, 205, 0.35) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 85% 80%, rgba(239, 239, 239, 0.35) 50%, transparent 51%);
+  background-size: 320px 320px;
+  animation: snowfall 20s linear infinite;
+}
+
+.snow-off .snow-layer {
+  display: none;
+}
+
+@keyframes snowfall {
+  from {
+    background-position: 0 0, 0 0, 0 0, 0 0;
+  }
+  to {
+    background-position: 60px 320px, -40px 320px, 30px 320px, -20px 320px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snow-layer {
+    animation: none;
+  }
+}
