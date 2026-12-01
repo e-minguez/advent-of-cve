@@ -714,6 +714,11 @@ body.no-snow .snow {
   font-size: 0.78rem;
   color: var(--text-muted);
 }
+.footer > span {
+  /* credit text shrinks/wraps in place so the actions never drop to a new row */
+  flex: 1 1 20rem;
+  min-width: 0;
+}
 .footer a {
   color: var(--text-accent);
   text-decoration: none;
@@ -921,6 +926,16 @@ body.no-snow .snow {
 .tok-dec { color: var(--tok-dec); }
 .tok-cm { color: var(--tok-cm); font-style: italic; }
 
+/* SUSE Mono ligatures turn C's `->` into an arrow; keep code literal */
+pre,
+code,
+.code-frame,
+.code-lines,
+.choice {
+  font-variant-ligatures: none;
+  font-feature-settings: 'liga' 0, 'calt' 0;
+}
+
 .choices {
   display: grid;
   gap: 0.65rem;
@@ -1038,6 +1053,8 @@ body.no-snow .snow {
 }
 
 .footer-actions {
+  flex: none;
+  max-width: 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
