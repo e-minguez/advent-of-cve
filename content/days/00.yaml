@@ -28,7 +28,7 @@ part1:
 part2:
   type: "pick-the-fix"
   prompt: "Users legitimately need to fetch public HTTPS docs, but never loopback, RFC1918, link-local (169.254.169.254), or cluster-internal IPs. Which fix prevents SSRF (including DNS rebinding and redirects)?"
-  hint: "String checks and scheme-only checks are trivially bypassed via DNS records or HTTP 302 redirects. Validate the resolved IP and pin the connection."
+  hint: "A hostname or https:// prefix check still lets DNS resolve to a private IP, or a 302 redirect bounce the client there."
   options:
     - id: "https-only"
       label: "Enforce https:// prefix only"
