@@ -5,8 +5,10 @@ on:
     branches:
       - main
   schedule:
-    # Automatically unlock each new door at 00:01 UTC from Dec 1 to Dec 24
-    - cron: '1 0 1-24 12 *'
+    # Off-peak unlock just after midnight UTC (avoids GitHub's :00/:01 load spike)
+    - cron: '7 0 1-24 12 *'
+    # Backup slot 30 min later in case GitHub drops the first midnight cron
+    - cron: '37 0 1-24 12 *'
   workflow_dispatch:
 
 permissions:
