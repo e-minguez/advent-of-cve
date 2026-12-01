@@ -16,7 +16,11 @@ function fromBase64(b64: string): Uint8Array<ArrayBuffer> {
 }
 
 export function normalizeAnswer(value: string): string {
-  return value.trim().toLowerCase().replace(/\s+/g, ' ');
+  // Keep in sync with scripts/prepare-content.mjs
+  return value
+    .replace(/^[\s"'`]+|[\s"'`]+$/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
 }
 
 export async function deriveAnswerKey(salt: string, rawAnswer: string): Promise<{

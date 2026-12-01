@@ -13,7 +13,12 @@ const VALID_TYPES = new Set(['spot-the-line', 'signal-or-noise', 'pick-the-fix',
 const DEFAULT_THEME_CYCLE = ['Linux', 'Triage', 'Cloud-Native', 'AI Stack'];
 
 function normalizeAnswer(value) {
-  return String(value).trim().toLowerCase().replace(/\s+/g, ' ');
+  // Keep in sync with src/crypto.ts: trim surrounding whitespace/quotes/backticks,
+  // lowercase, collapse inner whitespace.
+  return String(value)
+    .replace(/^[\s"'`]+|[\s"'`]+$/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
 }
 
 // Derive the primary answer key plus wrapped key slots for accepted alternate answers.
