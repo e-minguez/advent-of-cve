@@ -108,5 +108,5 @@ Want to submit a **guest door** with your favorite CVE or triage war story (and 
 ---
 
 <div align="center">
-  Built for <a href="https://hackweek.opensuse.org/26/projects/advent-of-cve">openSUSE Hack Week 2026</a> with AI tools (Gemini 4 Neon) · Public, patched CVEs only · Defensive &amp; educational
+  Built for <a href="https://hackweek.opensuse.org/26/projects/advent-of-cve">openSUSE Hack Week 2026</a> with AI tools (Gemini 4 Neon, Claude Opus 5.5) · Public, patched CVEs only · Defensive &amp; educational
 </div>
