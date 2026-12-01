@@ -97,6 +97,26 @@ npm run build
 npm run preview
 ```
 
+Content QA (runs in the private content repo's CI on every push, and weekly):
+```bash
+npm run check:links   # every debrief reference URL resolves
+npm run check:nvd     # each door's cve/cwe matches NVD (set NVD_API_KEY to go faster)
+```
+
+---
+
+## How the Doors Were Made & Reviewed
+
+Advent of CVE was built with AI assistance, and every door went through several review passes before launch:
+
+1. **Drafting:** Claude Opus 5.5 (Claude Code) wrote the doors from primary sources: NVD, vendor and upstream advisories, SUSE/openSUSE CVE pages, and the real upstream code and fix commits that the snippets are taken from.
+2. **Independent reviews:** Days 02–24 were reviewed in batches by Gemini 4 Neon (via Antigravity) for factual accuracy, solvability, answer fairness, giveaway hints, and plausible wrong options.
+3. **Final pre-launch review:** two more independent reviewers went over all 25 doors: a fresh Claude Opus 5.5 subagent (high effort) and Gemini 4 Carbon (high, via Antigravity).
+4. **Verification:** reviewer findings were only applied after checking them against a source. Factual claims that couldn't be verified were left out rather than guessed. The `check:links` and `check:nvd` scripts plus schema validation guard against drift.
+5. **Human in the loop:** the maintainer reviewed, steered and approved every change before it was committed.
+
+AI-written content can still contain mistakes. If you spot one, please open an issue.
+
 ---
 
 ## Contributing & Documentation
@@ -111,5 +131,5 @@ Want to submit a **guest door** with your favorite CVE or triage war story (and 
 ---
 
 <div align="center">
-  Built for <a href="https://hackweek.opensuse.org/26/projects/advent-of-cve">openSUSE Hack Week 2026</a> with AI tools (Gemini 4 Neon, Claude Opus 5.5) · Public, patched CVEs only · Defensive &amp; educational
+  Built for <a href="https://hackweek.opensuse.org/26/projects/advent-of-cve">openSUSE Hack Week 2026</a> with AI tools (Gemini 4 Neon, Gemini 4 Carbon, Claude Opus 5.5) · Public, patched CVEs only · Defensive &amp; educational
 </div>
