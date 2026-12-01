@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "validate": "node scripts/prepare-content.mjs --validate-only",
+    "check:links": "node scripts/check-links.mjs",
+    "check:nvd": "node scripts/check-nvd.mjs",
     "prepare-content": "node scripts/prepare-content.mjs",
     "prepare-content:preview": "PREVIEW_ALL=1 node scripts/prepare-content.mjs",
     "dev": "PREVIEW_ALL=1 node scripts/prepare-content.mjs && vite",

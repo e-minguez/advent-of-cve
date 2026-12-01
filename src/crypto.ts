@@ -1,4 +1,4 @@
-import type { EncryptedBlob } from './types';
+import type { AltAnswerKey, EncryptedBlob } from './types';
 
 function toHex(buf: ArrayBuffer): string {
   return Array.from(new Uint8Array(buf))
@@ -16,7 +16,7 @@ function fromBase64(b64: string): Uint8Array<ArrayBuffer> {
 }
 
 export function normalizeAnswer(value: string): string {
-  return value.trim().toLowerCase();
+  return value.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
 export async function deriveAnswerKey(salt: string, rawAnswer: string): Promise<{
@@ -51,4 +51,27 @@ export async function decryptPayload<T>(blob: EncryptedBlob, keyBytes: ArrayBuff
   const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, cryptoKey, ct);
   const text = new TextDecoder().decode(plainBuf);
   return JSON.parse(text) as T;
+}
+
+function fromHex(hex: string): ArrayBuffer {
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  return out.buffer;
+}
+
+/**
+ * Resolve the decryption key for an attempted answer. The primary answer derives the key
+ * directly; accepted alternate answers unwrap the primary key from their own slot.
+ * Returns null when the attempt matches nothing.
+ */
+export async function resolveAnswerKey(
+  part: { salt: string; verifyHash: string; altKeys?: AltAnswerKey[] },
+  rawAnswer: string,
+): Promise<ArrayBuffer | null> {
+  const { keyBytes, verifyHash } = await deriveAnswerKey(part.salt, rawAnswer);
+  if (verifyHash === part.verifyHash) return keyBytes;
+  const slot = part.altKeys?.find((k) => k.verifyHash === verifyHash);
+  if (!slot) return null;
+  const { k } = await decryptPayload<{ k: string }>(slot.wrapped, keyBytes);
+  return fromHex(k);
 }

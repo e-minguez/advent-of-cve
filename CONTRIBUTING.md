@@ -36,7 +36,7 @@ This public repo includes **Day 00** ([`content/days/00.yaml`](./content/days/00
 
 ## How to Submit Your Door (No Spoilers!)
 
-Because upcoming campaign doors (`01.yaml`–`24.yaml`) are stored in a **private content repository** and unlocked automatically at `00:01 UTC` each day, **please do not commit your door YAML in a public Pull Request** (otherwise everyone can read the answers early!).
+Because upcoming campaign doors (`01.yaml`–`24.yaml`) are stored in a **private content repository** and unlocked automatically shortly after midnight UTC each day, **please do not commit your door YAML in a public Pull Request** (otherwise everyone can read the answers early!).
 
 Instead:
 1. Open a quick GitHub Issue (or reach out via [eduardominguez.es](https://eduardominguez.es/)) with the **day or topic** you'd like to claim.

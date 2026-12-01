@@ -1,11 +1,9 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
+import { ROOT, resolveContentDirs } from './lib/content.mjs';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const ROOT = path.resolve(__dirname, '..');
 const OUT_FILE = path.join(ROOT, 'src', 'generated', 'doors.json');
 
 const VALID_CATEGORIES = new Set(['Linux', 'Cloud-Native', 'AI Stack', 'Triage']);
@@ -15,7 +13,28 @@ const VALID_TYPES = new Set(['spot-the-line', 'signal-or-noise', 'pick-the-fix',
 const DEFAULT_THEME_CYCLE = ['Linux', 'Triage', 'Cloud-Native', 'AI Stack'];
 
 function normalizeAnswer(value) {
-  return String(value).trim().toLowerCase();
+  return String(value).trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+// Derive the primary answer key plus wrapped key slots for accepted alternate answers.
+function sealAnswer(answer, altAnswers) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derive = (a) => sha256Buffer(`${salt}:${normalizeAnswer(a)}`);
+  const key = derive(answer);
+  const verifyHash = sha256Hex(`verify:${key.toString('hex')}`);
+  const seen = new Set([normalizeAnswer(answer)]);
+  const altKeys = [];
+  for (const alt of altAnswers) {
+    const norm = normalizeAnswer(alt);
+    if (seen.has(norm)) continue;
+    seen.add(norm);
+    const altKey = derive(alt);
+    altKeys.push({
+      verifyHash: sha256Hex(`verify:${altKey.toString('hex')}`),
+      wrapped: encryptJson({ k: key.toString('hex') }, altKey),
+    });
+  }
+  return { salt, key, verifyHash, altKeys };
 }
 
 function sha256Buffer(input) {
@@ -72,28 +91,6 @@ function encryptJson(payload, keyBuffer) {
     iv: iv.toString('base64'),
     ct: combined.toString('base64'),
   };
-}
-
-function resolveContentDirs() {
-  const dirs = [];
-  const publicDir = path.join(ROOT, 'content', 'days');
-  if (fs.existsSync(publicDir) && fs.statSync(publicDir).isDirectory()) {
-    dirs.push(publicDir);
-  }
-
-  const privateCandidates = [
-    process.env.CONTENT_DIR ? path.resolve(ROOT, process.env.CONTENT_DIR) : null,
-    path.join(ROOT, 'content-private', 'days'),
-    path.resolve(ROOT, '..', 'advent-of-cve-content', 'days'),
-  ].filter(Boolean);
-
-  for (const dir of privateCandidates) {
-    if (dir !== publicDir && fs.existsSync(dir) && fs.statSync(dir).isDirectory()) {
-      dirs.push(dir);
-      break;
-    }
-  }
-  return dirs;
 }
 
 function getMaxUnlockedDay() {
@@ -216,8 +213,14 @@ function validatePart(part, label, file, day) {
   assert(typeof part.artifactTitle === 'string' && part.artifactTitle.length > 0, `${file}: ${label}.artifactTitle is required`);
   assert(typeof part.artifact === 'string' && part.artifact.length > 0, `${file}: ${label}.artifact is required`);
   assert(typeof part.answer === 'string' && part.answer.trim().length > 0, `${file}: ${label}.answer is required`);
+  const altAnswers = part.acceptedAnswers ?? [];
+  assert(
+    Array.isArray(altAnswers) && altAnswers.every((a) => typeof a === 'string' && a.trim().length > 0),
+    `${file}: ${label}.acceptedAnswers must be a list of non-empty strings`,
+  );
   return {
     answer: part.answer,
+    altAnswers,
     publicData: {
       type: 'forensics',
       prompt: part.prompt,
@@ -252,13 +255,11 @@ function validateAndCompileDoor(raw, file) {
   // Cryptographic sealing:
   // Part 1 answer -> key1 -> decrypts Part 2
   // Part 2 answer -> key2 -> decrypts Debrief
-  const salt1 = crypto.randomBytes(16).toString('hex');
-  const key1 = sha256Buffer(`${salt1}:${normalizeAnswer(p1.answer)}`);
-  const verifyHash1 = sha256Hex(`verify:${key1.toString('hex')}`);
-
-  const salt2 = crypto.randomBytes(16).toString('hex');
-  const key2 = sha256Buffer(`${salt2}:${normalizeAnswer(p2.answer)}`);
-  const verifyHash2 = sha256Hex(`verify:${key2.toString('hex')}`);
+  // Accepted alternate answers (forensics only) unwrap the same key via altKeys slots.
+  const seal1 = sealAnswer(p1.answer, p1.altAnswers ?? []);
+  const seal2 = sealAnswer(p2.answer, p2.altAnswers ?? []);
+  const { salt: salt1, key: key1, verifyHash: verifyHash1 } = seal1;
+  const { salt: salt2, key: key2, verifyHash: verifyHash2 } = seal2;
 
   const debriefPayload = {
     summary: raw.debrief.summary.trim(),
@@ -274,6 +275,7 @@ function validateAndCompileDoor(raw, file) {
       ...p2.publicData,
       salt: salt2,
       verifyHash: verifyHash2,
+      ...(seal2.altKeys.length ? { altKeys: seal2.altKeys } : {}),
       encryptedDebrief,
     },
   };
@@ -293,6 +295,7 @@ function validateAndCompileDoor(raw, file) {
       ...p1.publicData,
       salt: salt1,
       verifyHash: verifyHash1,
+      ...(seal1.altKeys.length ? { altKeys: seal1.altKeys } : {}),
       encryptedPart2,
     },
   };

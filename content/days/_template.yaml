@@ -49,6 +49,8 @@ part2:
     - Fix CVE-2024-0000 (bsc#1234567)
   placeholder: "3-letter command"
   answer: "rpm"
+  # Optional: other spellings that should also count (case/whitespace already ignored)
+  acceptedAnswers: ["/usr/bin/rpm"]
   successNote: "`rpm -q --changelog <pkg>` lets you verify backported CVE fixes directly inside any SUSE/openSUSE container."
 
 debrief:

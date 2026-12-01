@@ -9,6 +9,12 @@ export interface EncryptedBlob {
   ct: string;
 }
 
+export interface AltAnswerKey {
+  verifyHash: string;
+  /** Primary answer key (hex), AES-GCM encrypted under this alternate answer's key */
+  wrapped: EncryptedBlob;
+}
+
 export interface SpotTheLineBase {
   type: 'spot-the-line';
   prompt: string;
@@ -57,12 +63,14 @@ export type PuzzleBlockBase =
 export type CompiledPart1 = PuzzleBlockBase & {
   salt: string;
   verifyHash: string;
+  altKeys?: AltAnswerKey[];
   encryptedPart2: EncryptedBlob;
 };
 
 export type CompiledPart2 = PuzzleBlockBase & {
   salt: string;
   verifyHash: string;
+  altKeys?: AltAnswerKey[];
   encryptedDebrief: EncryptedBlob;
 };
 

@@ -12,7 +12,7 @@ briefing: >
 part1:
   type: "spot-the-line"
   prompt: "Click the line in proxy/routes/fetch.py that introduces the Server-Side Request Forgery (SSRF) vulnerability:"
-  hint: "Look for where user-supplied input flows directly into an outbound HTTP client call without validating scheme, hostname, or resolved IP range."
+  hint: "Follow `req.url` from the request body to the line where the server acts on it on the caller's behalf."
   filename: "proxy/routes/fetch.py"
   language: "python"
   code: |

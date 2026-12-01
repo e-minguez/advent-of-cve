@@ -1,6 +1,6 @@
 import './styles.css';
 import rawBundle from './generated/doors.json';
-import { decryptPayload, deriveAnswerKey, normalizeAnswer } from './crypto';
+import { decryptPayload, normalizeAnswer, resolveAnswerKey } from './crypto';
 import { escapeHtml, highlightDiffCode, highlightLine } from './highlight';
 
 const optionLetter = (idx: number): string => String.fromCharCode(65 + idx);
@@ -495,7 +495,8 @@ async function renderDoorSheet(door: CompiledDoor): Promise<void> {
 
   if (dp.part1.solved && dp.part1.solvedAnswer) {
     try {
-      const { keyBytes } = await deriveAnswerKey(door.part1.salt, dp.part1.solvedAnswer);
+      const keyBytes = await resolveAnswerKey(door.part1, dp.part1.solvedAnswer);
+      if (!keyBytes) throw new Error('stale answer');
       decryptedPart2 = await decryptPayload<DecryptedPart2Payload>(door.part1.encryptedPart2, keyBytes);
     } catch {
       dp.part1.solved = false;
@@ -504,7 +505,8 @@ async function renderDoorSheet(door: CompiledDoor): Promise<void> {
 
   if (decryptedPart2 && dp.part2.solved && dp.part2.solvedAnswer) {
     try {
-      const { keyBytes } = await deriveAnswerKey(decryptedPart2.part2.salt, dp.part2.solvedAnswer);
+      const keyBytes = await resolveAnswerKey(decryptedPart2.part2, dp.part2.solvedAnswer);
+      if (!keyBytes) throw new Error('stale answer');
       decryptedDebrief = await decryptPayload<DebriefPayload>(
         decryptedPart2.part2.encryptedDebrief,
         keyBytes,
@@ -591,8 +593,8 @@ async function renderDoorSheet(door: CompiledDoor): Promise<void> {
 
   renderBlockInteraction(p1Slot.querySelector('#p1-body')!, door.part1, dp.part1, async (rawAns) => {
     const norm = normalizeAnswer(rawAns);
-    const { verifyHash } = await deriveAnswerKey(door.part1.salt, rawAns);
-    if (verifyHash === door.part1.verifyHash) {
+    const keyBytes = await resolveAnswerKey(door.part1, rawAns).catch(() => null);
+    if (keyBytes) {
       dp.part1.earned = calcAvailablePoints(dp.part1);
       dp.part1.solved = true;
       dp.part1.solvedAnswer = norm;
@@ -670,8 +672,8 @@ async function renderDoorSheet(door: CompiledDoor): Promise<void> {
 
   renderBlockInteraction(p2Card.querySelector('#p2-body')!, part2, dp.part2, async (rawAns) => {
     const norm = normalizeAnswer(rawAns);
-    const { verifyHash } = await deriveAnswerKey(part2.salt, rawAns);
-    if (verifyHash === part2.verifyHash) {
+    const keyBytes = await resolveAnswerKey(part2, rawAns).catch(() => null);
+    if (keyBytes) {
       dp.part2.earned = calcAvailablePoints(dp.part2);
       dp.part2.solved = true;
       dp.part2.solvedAnswer = norm;
