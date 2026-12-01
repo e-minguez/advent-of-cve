@@ -2,6 +2,8 @@ import './styles.css';
 import rawBundle from './generated/doors.json';
 import { decryptPayload, deriveAnswerKey, normalizeAnswer } from './crypto';
 import { escapeHtml, highlightDiffCode, highlightLine } from './highlight';
+
+const optionLetter = (idx: number): string => String.fromCharCode(65 + idx);
 import {
   calcAvailablePoints,
   exportProgress,
@@ -400,14 +402,14 @@ function renderBlockInteraction(
 
     const choices = document.createElement('div');
     choices.className = 'choices';
-    block.options.forEach((opt) => {
+    block.options.forEach((opt, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'choice';
       const norm = normalizeAnswer(opt.id);
       if (progress.solved && progress.solvedAnswer === norm) btn.classList.add('correct');
       else if (progress.wrongAttempts.includes(norm)) btn.classList.add('wrong');
-      btn.textContent = opt.label;
+      btn.innerHTML = `<span class="choice-key">${optionLetter(idx)}</span>${escapeHtml(opt.label)}`;
       btn.addEventListener('click', () => {
         if (!progress.solved) void onAttempt(opt.id);
       });
@@ -420,7 +422,7 @@ function renderBlockInteraction(
   if (block.type === 'pick-the-fix') {
     const choices = document.createElement('div');
     choices.className = 'choices';
-    block.options.forEach((opt) => {
+    block.options.forEach((opt, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'choice';
@@ -428,7 +430,7 @@ function renderBlockInteraction(
       if (progress.solved && progress.solvedAnswer === norm) btn.classList.add('correct');
       else if (progress.wrongAttempts.includes(norm)) btn.classList.add('wrong');
       btn.innerHTML = `
-        ${opt.label ? `<span class="choice-label">${escapeHtml(opt.label)}</span>` : ''}
+        <span class="choice-label"><span class="choice-key">${optionLetter(idx)}</span>${opt.label ? escapeHtml(opt.label) : ''}</span>
         <pre style="margin:0; font:inherit; white-space:pre-wrap;">${highlightDiffCode(opt.code)}</pre>
       `;
       btn.addEventListener('click', () => {

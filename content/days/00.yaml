@@ -31,17 +31,17 @@ part2:
   hint: "String checks and scheme-only checks are trivially bypassed via DNS records or HTTP 302 redirects. Validate the resolved IP and pin the connection."
   options:
     - id: "https-only"
-      label: "Option A — Enforce https:// prefix only"
+      label: "Enforce https:// prefix only"
       code: |
         + if not url.startswith("https://"): raise HTTPException(400)
           resp = requests.get(url, timeout=5)
     - id: "resolve-and-pin"
-      label: "Option B — Resolve & validate public IP, pin connection, disable unvalidated redirects"
+      label: "Resolve & validate public IP, pin connection, disable unvalidated redirects"
       code: |
         + ip = resolve_and_validate_public_ip(url)  # reject RFC1918/loopback/link-local
         + resp = safe_get(url, pinned_ip=ip, allow_redirects=False, timeout=5)
     - id: "string-blocklist"
-      label: "Option C — Block '169.254' and 'localhost' substrings"
+      label: "Block '169.254' and 'localhost' substrings"
       code: |
         + if "169.254" in url or "localhost" in url: raise HTTPException(400)
           resp = requests.get(url, timeout=5)

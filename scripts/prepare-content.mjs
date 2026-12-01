@@ -26,6 +26,40 @@ function sha256Hex(input) {
   return crypto.createHash('sha256').update(input, 'utf8').digest('hex');
 }
 
+// Deterministic Fisher-Yates shuffle seeded from door/part identity so the order
+// is stable across daily rebuilds but never mirrors the YAML authoring order.
+function seededShuffle(items, seedText) {
+  const out = [...items];
+  let counter = 0;
+  let pool = [];
+  const nextByte = () => {
+    if (pool.length === 0) {
+      pool = [...crypto.createHash('sha256').update(`${seedText}:${counter++}`).digest()];
+    }
+    return pool.shift();
+  };
+  const nextInt = (max) => {
+    // rejection sampling on 16-bit values to avoid modulo bias
+    const limit = 65536 - (65536 % max);
+    for (;;) {
+      const v = (nextByte() << 8) | nextByte();
+      if (v < limit) return v % max;
+    }
+  };
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = nextInt(i + 1);
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+function validateOptionLabel(label, where) {
+  assert(
+    !/^\s*option\s+[A-Z]\b/i.test(label),
+    `${where}: option labels must not carry an "Option X" prefix — options are shuffled and lettered at build time`,
+  );
+}
+
 function encryptJson(payload, keyBuffer) {
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv('aes-256-gcm', keyBuffer, iv);
@@ -89,7 +123,8 @@ function assert(cond, msg) {
   }
 }
 
-function validatePart(part, label, file) {
+function validatePart(part, label, file, day) {
+  const shuffleSeed = `advent-of-cve:${day}:${label}`;
   assert(part && typeof part === 'object', `${file}: ${label} must be an object`);
   assert(VALID_TYPES.has(part.type), `${file}: ${label}.type must be one of ${[...VALID_TYPES].join(', ')}`);
   assert(typeof part.prompt === 'string' && part.prompt.trim().length > 0, `${file}: ${label}.prompt is required`);
@@ -128,6 +163,8 @@ function validatePart(part, label, file) {
     for (const opt of part.options) {
       assert(typeof opt.id === 'string' && opt.id.length > 0, `${file}: ${label}.options[].id is required`);
       assert(typeof opt.label === 'string' && opt.label.length > 0, `${file}: ${label}.options[].label is required`);
+      validateOptionLabel(opt.label, `${file}: ${label}.options[${opt.id}]`);
+      assert(!ids.has(opt.id), `${file}: ${label}.options has duplicate id "${opt.id}"`);
       ids.add(opt.id);
     }
     assert(ids.has(part.correctOption), `${file}: ${label}.correctOption must match an option id`);
@@ -144,7 +181,7 @@ function validatePart(part, label, file) {
           summary: part.alert.summary,
           context: part.alert.context,
         },
-        options: part.options.map((o) => ({ id: o.id, label: o.label })),
+        options: seededShuffle(part.options, shuffleSeed).map((o) => ({ id: o.id, label: o.label })),
       },
     };
   }
@@ -155,6 +192,8 @@ function validatePart(part, label, file) {
     for (const opt of part.options) {
       assert(typeof opt.id === 'string' && opt.id.length > 0, `${file}: ${label}.options[].id is required`);
       assert(typeof opt.code === 'string' && opt.code.length > 0, `${file}: ${label}.options[].code is required`);
+      if (opt.label != null) validateOptionLabel(String(opt.label), `${file}: ${label}.options[${opt.id}]`);
+      assert(!ids.has(opt.id), `${file}: ${label}.options has duplicate id "${opt.id}"`);
       ids.add(opt.id);
     }
     assert(ids.has(part.correctOption), `${file}: ${label}.correctOption must match an option id`);
@@ -164,7 +203,7 @@ function validatePart(part, label, file) {
         type: 'pick-the-fix',
         prompt: part.prompt,
         hint: part.hint ?? null,
-        options: part.options.map((o) => ({
+        options: seededShuffle(part.options, shuffleSeed).map((o) => ({
           id: o.id,
           label: o.label ?? null,
           code: o.code.replace(/\r\n/g, '\n').replace(/\n$/, ''),
@@ -199,8 +238,8 @@ function validateAndCompileDoor(raw, file) {
   assert(typeof raw.author === 'string' && raw.author.trim().length > 0, `${file}: author is required`);
   assert(typeof raw.briefing === 'string' && raw.briefing.trim().length > 0, `${file}: briefing is required`);
 
-  const p1 = validatePart(raw.part1, 'part1', file);
-  const p2 = validatePart(raw.part2, 'part2', file);
+  const p1 = validatePart(raw.part1, 'part1', file, raw.day);
+  const p2 = validatePart(raw.part2, 'part2', file, raw.day);
 
   assert(raw.debrief && typeof raw.debrief === 'object', `${file}: debrief is required`);
   assert(typeof raw.debrief.summary === 'string' && raw.debrief.summary.trim().length > 0, `${file}: debrief.summary is required`);

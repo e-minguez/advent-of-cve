@@ -4,6 +4,10 @@
 # Valid categories: Linux | Cloud-Native | AI Stack | Triage
 # Valid difficulties: Easy | Medium | Hard
 # Valid part types: spot-the-line | signal-or-noise | pick-the-fix | forensics
+#
+# Options are shuffled (deterministically per door) and lettered A/B/C at build time:
+# write labels WITHOUT an "Option A —" prefix, and make wrong options plausible
+# near-misses (incomplete first patches, mitigations sold as fixes), not strawmen.
 
 day: 9
 title: "Example Door Title"
