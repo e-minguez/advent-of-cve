@@ -719,6 +719,10 @@ body.no-snow .snow {
   flex: 1 1 20rem;
   min-width: 0;
 }
+.footer-love {
+  display: block;
+  margin-top: 0.3rem;
+}
 .footer a {
   color: var(--text-accent);
   text-decoration: none;

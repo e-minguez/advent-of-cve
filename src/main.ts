@@ -857,6 +857,10 @@ function initApp(): void {
             openSUSE Hack Week 2026
           </a>
           · AI: Gemini 4 Neon &amp; Carbon, Claude Opus 5.5
+          <span class="footer-love">
+            Made with <span role="img" aria-label="love">❤️</span> from Spain ·
+            <a href="https://eduardominguez.es" target="_blank" rel="noopener">eduardominguez.es</a>
+          </span>
         </span>
         <div class="footer-actions">
           <button class="link-btn" id="export-btn" type="button">Export Progress</button>
