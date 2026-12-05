@@ -986,11 +986,15 @@ code,
 
 .choices {
   display: grid;
+  /* minmax(0, …) lets the column shrink below its longest unbroken token */
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.65rem;
   margin-top: 0.85rem;
 }
 .choice {
   width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
   text-align: left;
   padding: 0.85rem 1rem;
   border-radius: var(--radius-sm);
