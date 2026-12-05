@@ -1,7 +1,7 @@
 import './styles.css';
 import rawBundle from './generated/doors.json';
 import { decryptPayload, normalizeAnswer, resolveAnswerKey } from './crypto';
-import { escapeHtml, highlightDiffCode, highlightLine } from './highlight';
+import { escapeHtml, highlightDiffCode, highlightLine, richText } from './highlight';
 
 const optionLetter = (idx: number): string => String.fromCharCode(65 + idx);
 import {
@@ -159,7 +159,7 @@ function renderSpotlight(): string {
               <span>UNSCORED PRACTICE</span>
             </div>
             <h1>Day 00: ${escapeHtml(p.title)}</h1>
-            <p>${escapeHtml(p.briefing)}</p>
+            <p>${richText(p.briefing)}</p>
           </div>
           <div class="spotlight-footer">
             <button class="btn-primary" id="open-featured" type="button" data-day="0">
@@ -221,7 +221,7 @@ function renderSpotlight(): string {
           <span>UP TO 200 PTS</span>
         </div>
         <h1>Day ${dayStr}: ${escapeHtml(latest.title)}</h1>
-        <p>${escapeHtml(latest.briefing)}</p>
+        <p>${richText(latest.briefing)}</p>
       </div>
       <div class="spotlight-footer">
         <button class="btn-primary" id="open-featured" type="button" data-day="${latest.day}">
@@ -395,8 +395,8 @@ function renderBlockInteraction(
         <span class="alert-sev">${escapeHtml(block.alert.severity)}</span>
         <span>${escapeHtml(block.alert.package)}</span>
       </div>
-      <div>${escapeHtml(block.alert.summary)}</div>
-      <div class="alert-ctx"><strong>Context:</strong> ${escapeHtml(block.alert.context)}</div>
+      <div>${richText(block.alert.summary)}</div>
+      <div class="alert-ctx"><strong>Context:</strong> ${richText(block.alert.context)}</div>
     `;
     container.appendChild(alert);
 
@@ -409,7 +409,7 @@ function renderBlockInteraction(
       const norm = normalizeAnswer(opt.id);
       if (progress.solved && progress.solvedAnswer === norm) btn.classList.add('correct');
       else if (progress.wrongAttempts.includes(norm)) btn.classList.add('wrong');
-      btn.innerHTML = `<span class="choice-key">${optionLetter(idx)}</span>${escapeHtml(opt.label)}`;
+      btn.innerHTML = `<span class="choice-key">${optionLetter(idx)}</span>${richText(opt.label)}`;
       btn.addEventListener('click', () => {
         if (!progress.solved) void onAttempt(opt.id);
       });
@@ -430,7 +430,7 @@ function renderBlockInteraction(
       if (progress.solved && progress.solvedAnswer === norm) btn.classList.add('correct');
       else if (progress.wrongAttempts.includes(norm)) btn.classList.add('wrong');
       btn.innerHTML = `
-        <span class="choice-label"><span class="choice-key">${optionLetter(idx)}</span>${opt.label ? escapeHtml(opt.label) : ''}</span>
+        <span class="choice-label"><span class="choice-key">${optionLetter(idx)}</span>${opt.label ? richText(opt.label) : ''}</span>
         <pre style="margin:0; font:inherit; white-space:pre-wrap;">${highlightDiffCode(opt.code)}</pre>
       `;
       btn.addEventListener('click', () => {
@@ -538,7 +538,7 @@ async function renderDoorSheet(door: CompiledDoor): Promise<void> {
 
     <div class="sheet-title">
       <h2 id="sheet-heading">${escapeHtml(door.title)}</h2>
-      <p>${escapeHtml(door.briefing)}</p>
+      <p>${richText(door.briefing)}</p>
     </div>
 
     <div class="score-banner">
@@ -571,15 +571,15 @@ async function renderDoorSheet(door: CompiledDoor): Promise<void> {
         }
       </div>
     </div>
-    <div style="font-size:0.9rem; color:var(--text-secondary);">${escapeHtml(door.part1.prompt)}</div>
+    <div style="font-size:0.9rem; color:var(--text-secondary);">${richText(door.part1.prompt)}</div>
     <div id="p1-body"></div>
     ${
       door.part1.hint
-        ? `<div class="hint-box ${dp.part1.hintUsed ? '' : 'hidden'}" id="p1-hint-box">${escapeHtml(door.part1.hint)}</div>`
+        ? `<div class="hint-box ${dp.part1.hintUsed ? '' : 'hidden'}" id="p1-hint-box">${richText(door.part1.hint)}</div>`
         : ''
     }
     <div class="feedback ${dp.part1.solved ? 'ok' : ''}" id="p1-fb">
-      ${dp.part1.solved && decryptedPart2 ? escapeHtml(`Correct (+${dp.part1.earned} pts) — ${decryptedPart2.part1SuccessNote}`) : ''}
+      ${dp.part1.solved && decryptedPart2 ? richText(`Correct (+${dp.part1.earned} pts) — ${decryptedPart2.part1SuccessNote}`) : ''}
     </div>
   `;
 
@@ -649,15 +649,15 @@ async function renderDoorSheet(door: CompiledDoor): Promise<void> {
         }
       </div>
     </div>
-    <div style="font-size:0.9rem; color:var(--text-secondary);">${escapeHtml(part2.prompt)}</div>
+    <div style="font-size:0.9rem; color:var(--text-secondary);">${richText(part2.prompt)}</div>
     <div id="p2-body"></div>
     ${
       part2.hint
-        ? `<div class="hint-box ${dp.part2.hintUsed ? '' : 'hidden'}" id="p2-hint-box">${escapeHtml(part2.hint)}</div>`
+        ? `<div class="hint-box ${dp.part2.hintUsed ? '' : 'hidden'}" id="p2-hint-box">${richText(part2.hint)}</div>`
         : ''
     }
     <div class="feedback ${dp.part2.solved ? 'ok' : ''}" id="p2-fb">
-      ${dp.part2.solved && decryptedDebrief ? escapeHtml(`Correct (+${dp.part2.earned} pts) — ${decryptedDebrief.part2SuccessNote}`) : ''}
+      ${dp.part2.solved && decryptedDebrief ? richText(`Correct (+${dp.part2.earned} pts) — ${decryptedDebrief.part2SuccessNote}`) : ''}
     </div>
   `;
   p2Container.appendChild(p2Card);
@@ -711,7 +711,7 @@ async function renderDoorSheet(door: CompiledDoor): Promise<void> {
     debriefSlot.innerHTML = `
       <section class="debrief">
         <h3>Door ${dayStr} Complete — 2/2 Stars (${doorPts}/200 pts)</h3>
-        <p>${escapeHtml(decryptedDebrief.summary)}</p>
+        <p>${richText(decryptedDebrief.summary)}</p>
         <div class="refs">${refsHtml}</div>
         <div class="share-bar">
           <span id="share-text">${escapeHtml(shareStr)}</span>

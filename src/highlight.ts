@@ -58,3 +58,8 @@ export function highlightDiffCode(code: string): string {
     })
     .join('\n');
 }
+
+/** Escape prose and render `backtick` spans as inline code. */
+export function richText(str: string): string {
+  return escapeHtml(str).replace(/`([^`\n]+)`/g, '<code class="inline-code">$1</code>');
+}
