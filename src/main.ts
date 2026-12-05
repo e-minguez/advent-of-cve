@@ -366,7 +366,7 @@ function renderBlockInteraction(
         <span>${escapeHtml(block.filename)}</span>
         <span>${escapeHtml(block.language)}</span>
       </div>
-      <div class="code-lines"></div>
+      <div class="code-scroll"><div class="code-lines"></div></div>
     `;
     const list = frame.querySelector<HTMLDivElement>('.code-lines')!;
     block.lines.forEach((line, idx) => {
@@ -432,7 +432,7 @@ function renderBlockInteraction(
       else if (progress.wrongAttempts.includes(norm)) btn.classList.add('wrong');
       btn.innerHTML = `
         <span class="choice-label"><span class="choice-key">${optionLetter(idx)}</span>${opt.label ? richText(opt.label) : ''}</span>
-        <pre style="margin:0; font:inherit; white-space:pre-wrap;">${highlightDiffCode(opt.code)}</pre>
+        <pre class="choice-code">${highlightDiffCode(opt.code)}</pre>
       `;
       btn.addEventListener('click', () => {
         if (!progress.solved) void onAttempt(opt.id);

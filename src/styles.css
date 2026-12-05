@@ -911,8 +911,12 @@ body.no-snow .snow {
   color: var(--text-code);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
-  overflow-x: auto;
+  overflow: hidden;
   margin-top: 0.75rem;
+}
+/* Only the code scrolls sideways; the filename bar stays put */
+.code-scroll {
+  overflow-x: auto;
 }
 .code-bar {
   display: flex;
@@ -994,7 +998,6 @@ code,
 .choice {
   width: 100%;
   min-width: 0;
-  overflow-wrap: anywhere;
   text-align: left;
   padding: 0.85rem 1rem;
   border-radius: var(--radius-sm);
@@ -1006,6 +1009,13 @@ code,
   line-height: 1.5;
   cursor: pointer;
   transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+/* Code keeps its lines and scrolls sideways, like the spot-the-line code frame */
+.choice-code {
+  margin: 0;
+  font: inherit;
+  white-space: pre;
+  overflow-x: auto;
 }
 .choice:hover {
   border-color: var(--jungle);
@@ -1085,6 +1095,7 @@ code,
 
 .choice-label {
   display: block;
+  overflow-wrap: anywhere;
   font-family: var(--font-ui);
   font-weight: 700;
   font-size: 0.86rem;
