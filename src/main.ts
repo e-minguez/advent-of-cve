@@ -810,7 +810,7 @@ function initApp(): void {
       </header>
 
       <details class="about-box" id="about-box" ${localStorage.getItem(ABOUT_KEY) === 'closed' ? '' : 'open'}>
-        <summary class="about-summary">About Advent of CVE · how it works</summary>
+        <summary class="about-summary">About Advent of CVE<span class="about-extra">&nbsp;· how it works</span></summary>
         <div class="about-body">
         <div class="about-col">
           <h2>What is Advent of CVE?</h2>

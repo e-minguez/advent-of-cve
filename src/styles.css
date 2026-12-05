@@ -295,7 +295,8 @@ body.no-snow .snow {
 
 /* ─── About / Honor System Box (2-column split) ─── */
 .about-box {
-  padding: 0.7rem 1.25rem;
+  padding: 0;
+  overflow: hidden;
   margin-bottom: 1.5rem;
   border-radius: var(--radius-md);
   background: var(--bg-surface);
@@ -305,7 +306,8 @@ body.no-snow .snow {
 .about-summary {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.75rem;
+  padding: 0.7rem 1.25rem;
   cursor: pointer;
   list-style: none;
   font-family: var(--font-mono);
@@ -313,31 +315,39 @@ body.no-snow .snow {
   font-weight: 600;
   color: var(--text-accent);
   user-select: none;
+  transition: background-color 0.15s ease;
 }
 .about-summary::-webkit-details-marker {
   display: none;
 }
-.about-summary::before {
-  content: '▸';
-  transition: transform 0.15s ease;
+/* State label on the right; the native <details> already announces expanded/collapsed */
+.about-summary::after {
+  content: 'Show ▼'; /* fallback for browsers without alt-text syntax */
+  content: 'Show ▼' / '';
+  margin-left: auto;
+  flex-shrink: 0;
+  font-weight: 500;
+  color: var(--text-muted);
 }
-.about-box[open] > .about-summary::before {
-  transform: rotate(90deg);
+.about-box[open] > .about-summary::after {
+  content: 'Hide ▲'; /* fallback for browsers without alt-text syntax */
+  content: 'Hide ▲' / '';
 }
 .about-summary:hover {
-  text-decoration: underline;
+  background: var(--bg-elevated);
+}
+.about-summary:hover::after {
+  color: var(--text-accent);
 }
 .about-summary:focus-visible {
   outline: 2px solid var(--jungle);
-  outline-offset: 3px;
-  border-radius: 2px;
+  outline-offset: -2px;
 }
 .about-body {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 1.5rem;
-  margin-top: 0.7rem;
-  padding-bottom: 0.3rem;
+  padding: 0.3rem 1.25rem 1rem;
 }
 .about-col + .about-col {
   padding-left: 1.5rem;
@@ -1236,6 +1246,9 @@ code,
 }
 
 @media (max-width: 480px) {
+  .about-extra {
+    display: none;
+  }
   .page {
     padding: 1rem 1rem 3.5rem;
   }
