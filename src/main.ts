@@ -451,7 +451,7 @@ function renderBlockInteraction(
       <span>${escapeHtml(block.artifactTitle)}</span>
       <span>Artifact</span>
     </div>
-    <pre style="margin:0; padding:0.85rem 0.9rem; font-family:var(--font-mono); font-size:0.82rem; white-space:pre; overflow-x:auto;">${escapeHtml(block.artifact)}</pre>
+    <pre class="artifact-code" style="margin:0; padding:0.85rem 0.9rem; font-family:var(--font-mono); font-size:0.82rem; white-space:pre; overflow-x:auto;">${escapeHtml(block.artifact)}</pre>
   `;
   container.appendChild(frame);
 

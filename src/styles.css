@@ -38,6 +38,7 @@
   --border-hairline: rgba(144, 235, 205, 0.2);
   --border-strong: rgba(144, 235, 205, 0.4);
   --grid-line: rgba(144, 235, 205, 0.03);
+  --scroll-shadow: rgba(144, 235, 205, 0.3);
   --hero-glow: rgba(48, 186, 120, 0.14);
 
   --snow-img-a: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260'%3E%3Cg stroke='%2390ebcd' stroke-width='1.2' stroke-linecap='round' opacity='0.5'%3E%3Cg transform='translate(28 38)'%3E%3Cpath d='M0-5.5v11M-4.8-2.75l9.6 5.5M4.8-2.75l-9.6 5.5'/%3E%3C/g%3E%3Cg transform='translate(174 84) scale(0.8)'%3E%3Cpath d='M0-5.5v11M-4.8-2.75l9.6 5.5M4.8-2.75l-9.6 5.5'/%3E%3C/g%3E%3Cg transform='translate(96 198) scale(0.9)'%3E%3Cpath d='M0-5.5v11M-4.8-2.75l9.6 5.5M4.8-2.75l-9.6 5.5'/%3E%3C/g%3E%3Cg transform='translate(230 220) scale(0.65)'%3E%3Cpath d='M0-5.5v11M-4.8-2.75l9.6 5.5M4.8-2.75l-9.6 5.5'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
@@ -82,6 +83,7 @@
     --border-hairline: rgba(12, 50, 44, 0.16);
     --border-strong: rgba(12, 50, 44, 0.34);
     --grid-line: rgba(12, 50, 44, 0.04);
+    --scroll-shadow: rgba(12, 50, 44, 0.2);
     --hero-glow: rgba(48, 186, 120, 0.12);
 
     --snow-img-a: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260'%3E%3Cg stroke='%2328695c' stroke-width='1.3' stroke-linecap='round' opacity='0.32'%3E%3Cg transform='translate(28 38)'%3E%3Cpath d='M0-5.5v11M-4.8-2.75l9.6 5.5M4.8-2.75l-9.6 5.5'/%3E%3C/g%3E%3Cg transform='translate(174 84) scale(0.8)'%3E%3Cpath d='M0-5.5v11M-4.8-2.75l9.6 5.5M4.8-2.75l-9.6 5.5'/%3E%3C/g%3E%3Cg transform='translate(96 198) scale(0.9)'%3E%3Cpath d='M0-5.5v11M-4.8-2.75l9.6 5.5M4.8-2.75l-9.6 5.5'/%3E%3C/g%3E%3Cg transform='translate(230 220) scale(0.65)'%3E%3Cpath d='M0-5.5v11M-4.8-2.75l9.6 5.5M4.8-2.75l-9.6 5.5'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
@@ -118,6 +120,7 @@
   --border-hairline: rgba(12, 50, 44, 0.16);
   --border-strong: rgba(12, 50, 44, 0.34);
   --grid-line: rgba(12, 50, 44, 0.04);
+  --scroll-shadow: rgba(12, 50, 44, 0.2);
   --hero-glow: rgba(48, 186, 120, 0.12);
 
   --snow-img-a: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260'%3E%3Cg stroke='%2328695c' stroke-width='1.3' stroke-linecap='round' opacity='0.32'%3E%3Cg transform='translate(28 38)'%3E%3Cpath d='M0-5.5v11M-4.8-2.75l9.6 5.5M4.8-2.75l-9.6 5.5'/%3E%3C/g%3E%3Cg transform='translate(174 84) scale(0.8)'%3E%3Cpath d='M0-5.5v11M-4.8-2.75l9.6 5.5M4.8-2.75l-9.6 5.5'/%3E%3C/g%3E%3Cg transform='translate(96 198) scale(0.9)'%3E%3Cpath d='M0-5.5v11M-4.8-2.75l9.6 5.5M4.8-2.75l-9.6 5.5'/%3E%3C/g%3E%3Cg transform='translate(230 220) scale(0.65)'%3E%3Cpath d='M0-5.5v11M-4.8-2.75l9.6 5.5M4.8-2.75l-9.6 5.5'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
@@ -917,6 +920,21 @@ body.no-snow .snow {
 /* Only the code scrolls sideways; the filename bar stays put */
 .code-scroll {
   overflow-x: auto;
+}
+/*
+ * Edge fade on horizontally scrollable code: a shadow shows on whichever side has
+ * more to see. The bg-coloured covers scroll with the content (local) and hide the
+ * shadows (scroll) once that edge is reached. CSS only.
+ */
+.code-scroll,
+.choice-code,
+.artifact-code {
+  background:
+    linear-gradient(to right, var(--bg-code) 30%, transparent) left center / 2.5rem 100% no-repeat local,
+    linear-gradient(to left, var(--bg-code) 30%, transparent) right center / 2.5rem 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, var(--scroll-shadow), transparent) left center / 0.9rem 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, var(--scroll-shadow), transparent) right center / 0.9rem 100% no-repeat scroll,
+    var(--bg-code);
 }
 .code-bar {
   display: flex;
