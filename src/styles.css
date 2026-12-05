@@ -295,15 +295,49 @@ body.no-snow .snow {
 
 /* ─── About / Honor System Box (2-column split) ─── */
 .about-box {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1.5rem;
-  padding: 1rem 1.25rem;
+  padding: 0.7rem 1.25rem;
   margin-bottom: 1.5rem;
   border-radius: var(--radius-md);
   background: var(--bg-surface);
   border: 1px solid var(--border-hairline);
   border-left: 3px solid var(--opensuse);
+}
+.about-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  list-style: none;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-accent);
+  user-select: none;
+}
+.about-summary::-webkit-details-marker {
+  display: none;
+}
+.about-summary::before {
+  content: '▸';
+  transition: transform 0.15s ease;
+}
+.about-box[open] > .about-summary::before {
+  transform: rotate(90deg);
+}
+.about-summary:hover {
+  text-decoration: underline;
+}
+.about-summary:focus-visible {
+  outline: 2px solid var(--jungle);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+.about-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+  margin-top: 0.7rem;
+  padding-bottom: 0.3rem;
 }
 .about-col + .about-col {
   padding-left: 1.5rem;
@@ -1096,6 +1130,17 @@ code,
 .feedback.ok { color: var(--text-accent); }
 .feedback.err { color: var(--text-persimmon); }
 
+.inline-code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  font-variant-ligatures: none;
+  padding: 0.05em 0.35em;
+  border-radius: 4px;
+  background: var(--bg-code);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-accent);
+  overflow-wrap: anywhere;
+}
 .hint-box {
   margin-top: 0.65rem;
   padding: 0.7rem 0.9rem;
@@ -1172,7 +1217,7 @@ code,
 }
 
 @media (max-width: 760px) {
-  .about-box {
+  .about-body {
     grid-template-columns: 1fr;
     gap: 0.9rem;
   }

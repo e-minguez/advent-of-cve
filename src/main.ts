@@ -38,6 +38,7 @@ if (bundle.practiceDoor) {
 
 const THEME_KEY = 'advent-of-cve:theme';
 const SNOW_KEY = 'advent-of-cve:snow';
+const ABOUT_KEY = 'advent-of-cve:about';
 
 const THEME_MODES: ThemeMode[] = ['auto', 'dark', 'light'];
 const THEME_LABELS: Record<ThemeMode, string> = {
@@ -808,7 +809,9 @@ function initApp(): void {
         </div>
       </header>
 
-      <section class="about-box" aria-label="About Advent of CVE">
+      <details class="about-box" id="about-box" ${localStorage.getItem(ABOUT_KEY) === 'closed' ? '' : 'open'}>
+        <summary class="about-summary">About Advent of CVE · how it works</summary>
+        <div class="about-body">
         <div class="about-col">
           <h2>What is Advent of CVE?</h2>
           <p>
@@ -822,7 +825,8 @@ function initApp(): void {
             There is no login, no backend, and no public leaderboard. Your stars and points are saved locally in this browser — play to learn, avoid blind guessing (<strong>-25 pts/miss</strong>), and paste your spoiler-free result card into Slack or chat to compare with teammates.
           </p>
         </div>
-      </section>
+        </div>
+      </details>
 
       <section class="hero-grid" id="hero-grid" aria-label="Featured challenge and progress"></section>
 
@@ -924,6 +928,11 @@ function initApp(): void {
     applyTheme(themeMode);
     const label = document.querySelector<HTMLSpanElement>('#theme-label');
     if (label) label.textContent = THEME_LABELS[themeMode];
+  });
+
+  // About box: remember collapsed/expanded
+  document.querySelector<HTMLDetailsElement>('#about-box')?.addEventListener('toggle', (e) => {
+    localStorage.setItem(ABOUT_KEY, (e.currentTarget as HTMLDetailsElement).open ? 'open' : 'closed');
   });
 
   // Snow toggle
