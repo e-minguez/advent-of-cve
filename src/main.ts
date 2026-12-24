@@ -1,6 +1,6 @@
 import './styles.css';
 import rawBundle from './generated/doors.json';
-import { decryptPayload, normalizeAnswer, resolveAnswerKey } from './crypto';
+import { decryptPayload, deriveLearnedKey, normalizeAnswer, resolveAnswerKey } from './crypto';
 import { escapeHtml, highlightDiffCode, highlightLine, richText } from './highlight';
 
 const optionLetter = (idx: number): string => String.fromCharCode(65 + idx);
@@ -24,6 +24,7 @@ import type {
   DebriefPayload,
   DecryptedPart2Payload,
   FilterCategory,
+  LearnedPayload,
   PartProgress,
   PuzzleBlockBase,
   SavedState,
@@ -100,6 +101,7 @@ const GEEKO_SANTA_SVG = `
 let state: SavedState = loadState();
 let activeFilter: FilterCategory = 'ALL';
 let openDoorDay: number | null = null;
+let learnedOpen = false;
 let themeMode: ThemeMode = loadTheme();
 let snowOn: boolean = loadSnow();
 
@@ -203,6 +205,11 @@ function renderCampaignResult(): string {
         <span>${escapeHtml(buildCampaignShareString())}</span>
         <button class="btn-primary" id="copy-campaign" type="button" style="padding:0.42rem 0.85rem; font-size:0.78rem;">Copy Result</button>
       </div>
+      ${
+        bundle.learnedPage
+          ? '<a class="btn-control campaign-link" id="learned-link" href="#/learned">Unlocked: What we learned →</a>'
+          : ''
+      }
     </article>
   `;
 }
@@ -226,6 +233,7 @@ function renderFinale(): string {
         <p>
           Every door is open and stays open, so you can play at your own pace and in any order.
           ${stars === 0 ? 'Start with Door 01.' : `You have ${left} ${left === 1 ? 'door' : 'doors'} left to solve.`}
+          ${bundle.learnedPage ? 'Solve all 24 to unlock the bonus page, <strong>What we learned</strong>.' : ''}
         </p>
       </div>
       <div class="spotlight-footer">
@@ -840,10 +848,92 @@ async function renderDoorSheet(door: CompiledDoor): Promise<void> {
   }
 }
 
+/** Rebuild the page key from the player's own saved answers. Returns the doors that no longer verify, if any. */
+async function loadLearnedPage(): Promise<{ page: LearnedPayload } | { staleDays: number[] }> {
+  const keys = await Promise.all(
+    bundle.doors.map(async (door) => {
+      const dp = state.days[door.day];
+      if (!dp?.part1.solvedAnswer || !dp.part2.solvedAnswer) return null;
+      try {
+        const key1 = await resolveAnswerKey(door.part1, dp.part1.solvedAnswer);
+        if (!key1) return null;
+        const { part2 } = await decryptPayload<DecryptedPart2Payload>(door.part1.encryptedPart2, key1);
+        return await resolveAnswerKey(part2, dp.part2.solvedAnswer);
+      } catch {
+        return null;
+      }
+    }),
+  );
+  const staleDays = bundle.doors.filter((_, i) => !keys[i]).map((door) => door.day);
+  if (staleDays.length > 0) return { staleDays };
+  const key = await deriveLearnedKey(keys as ArrayBuffer[]);
+  return { page: await decryptPayload<LearnedPayload>(bundle.learnedPage!, key) };
+}
+
+async function renderLearnedSheet(): Promise<void> {
+  const sheet = document.querySelector<HTMLDivElement>('#sheet-content');
+  if (!sheet) return;
+
+  let title = 'What we learned';
+  let body: string;
+  if (!isCampaignComplete()) {
+    const { completedDoors } = getTotals(state);
+    const next = bundle.doors.find((door) => getDayStars(state.days[door.day]) < 2)!;
+    const dayStr = String(next.day).padStart(2, '0');
+    body = `
+      <p>This page talks about the answers, so it stays sealed until you solve all 24 doors. You have solved ${completedDoors} so far.</p>
+      <p><a class="btn-control" href="#/day/${dayStr}">Go to Door ${dayStr} →</a></p>
+    `;
+  } else {
+    try {
+      const result = await loadLearnedPage();
+      if ('page' in result) {
+        title = result.page.title;
+        body = result.page.html; // our own build output, authenticated by AES-GCM
+      } else {
+        const links = result.staleDays
+          .map((day) => String(day).padStart(2, '0'))
+          .map((dayStr) => `<a class="btn-control" href="#/day/${dayStr}">Door ${dayStr} →</a>`)
+          .join('');
+        body = `
+          <p>Your saved answers for these doors no longer match, probably because the door was corrected after you solved it. Solve them again to open this page:</p>
+          <div class="refs">${links}</div>
+        `;
+      }
+    } catch {
+      body = '<p>This page could not be opened. Reload and try again.</p>';
+    }
+  }
+  if (!learnedOpen) return; // closed or navigated away while decrypting
+
+  sheet.innerHTML = `
+    <div class="sheet-head">
+      <div class="sheet-kicker"><span>BONUS</span><span>/</span><span>ALL 24 DOORS</span></div>
+      <button class="btn-control" id="close-sheet" type="button">Esc · Close</button>
+    </div>
+    <div class="sheet-title"><h2 id="sheet-heading">${escapeHtml(title)}</h2></div>
+    <div class="learned">${body}</div>
+  `;
+  sheet.scrollTop = 0;
+  sheet.querySelector<HTMLButtonElement>('#close-sheet')?.addEventListener('click', closeSheet);
+}
+
+function openLearned(): void {
+  openDoorDay = null;
+  learnedOpen = true;
+  document.querySelector<HTMLDivElement>('#overlay')?.classList.remove('hidden');
+  document.body.classList.add('sheet-open');
+  void renderLearnedSheet();
+}
+
 function openDoor(day: number, updateHash = true): void {
   const door = doorByDay.get(day);
   if (!door) return;
   openDoorDay = day;
+  if (learnedOpen) {
+    learnedOpen = false;
+    document.querySelector<HTMLDivElement>('#sheet-content')!.scrollTop = 0;
+  }
   if (updateHash) {
     const targetHash = `#/day/${String(day).padStart(2, '0')}`;
     if (window.location.hash !== targetHash) {
@@ -858,14 +948,19 @@ function openDoor(day: number, updateHash = true): void {
 
 function closeSheet(): void {
   openDoorDay = null;
+  learnedOpen = false;
   document.querySelector<HTMLDivElement>('#overlay')?.classList.add('hidden');
   document.body.classList.remove('sheet-open');
-  if (window.location.hash.startsWith('#/day/')) {
+  if (/^#\/(day\/|learned$)/.test(window.location.hash)) {
     history.replaceState(null, '', window.location.pathname + window.location.search);
   }
 }
 
 function handleHashRoute(): void {
+  if (window.location.hash === '#/learned' && bundle.learnedPage) {
+    openLearned();
+    return;
+  }
   const match = window.location.hash.match(/^#\/day\/(\d{1,2})$/);
   if (match) {
     const day = Number(match[1]);
@@ -874,7 +969,7 @@ function handleHashRoute(): void {
       return;
     }
   }
-  if (openDoorDay !== null) {
+  if (openDoorDay !== null || learnedOpen) {
     closeSheet();
   }
 }
@@ -1078,7 +1173,7 @@ function initApp(): void {
     if (e.target === overlay) closeSheet();
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && openDoorDay !== null) closeSheet();
+    if (e.key === 'Escape' && (openDoorDay !== null || learnedOpen)) closeSheet();
   });
   window.addEventListener('hashchange', handleHashRoute);
 

@@ -110,6 +110,12 @@ export interface CompiledBundle {
   practiceDoor: CompiledDoor | null;
   schedule: ScheduleSlot[];
   doors: CompiledDoor[];
+  learnedPage: EncryptedBlob | null;
+}
+
+export interface LearnedPayload {
+  title: string;
+  html: string;
 }
 
 export interface PartProgress {

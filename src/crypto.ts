@@ -57,6 +57,15 @@ export async function decryptPayload<T>(blob: EncryptedBlob, keyBytes: ArrayBuff
   return JSON.parse(text) as T;
 }
 
+/** Combine the Part 2 keys of all doors, in day order, into the bonus page key. */
+export async function deriveLearnedKey(part2Keys: ArrayBuffer[]): Promise<ArrayBuffer> {
+  // Keep in sync with sealLearnedPage() in scripts/prepare-content.mjs
+  return crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(`learned:${part2Keys.map(toHex).join(':')}`),
+  );
+}
+
 function fromHex(hex: string): ArrayBuffer {
   const out = new Uint8Array(hex.length / 2);
   for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);

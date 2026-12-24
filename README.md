@@ -84,7 +84,8 @@ How do you run an Advent calendar on **100% static GitHub Pages** without leakin
    - **Debrief** is **AES-256-GCM** encrypted using a key derived from Part 2's answer.
    - Free-text answers can list `acceptedAnswers`; each alias gets its own key slot that unwraps the same key.
    - Multiple-choice options are shuffled at build time (deterministic per door), so the authoring order never gives away the answer.
-4. **Anti-Spoiler, Not Anti-Cheat:** The sealing keeps answers from leaking in the page source, but it is not brute-force resistant. A determined player can try every line or option offline, so scoring is an **honor system** by design (hence no public leaderboard).
+4. **Sealed Bonus Page:** Solving all 24 doors unlocks "What we learned" (`#/learned`). It is AES-256-GCM encrypted with a key derived from every door's Part 2 key, which the browser rebuilds from the player's own saved answers. The source text stays in the private content repo.
+5. **Anti-Spoiler, Not Anti-Cheat:** The sealing keeps answers from leaking in the page source, but it is not brute-force resistant. A determined player can try every line or option offline, so scoring is an **honor system** by design (hence no public leaderboard).
 
 ---
 

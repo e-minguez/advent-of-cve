@@ -502,7 +502,85 @@ body.no-snow .snow {
   color: var(--text-primary);
 }
 .campaign-link {
+  align-self: flex-start;
   margin-top: 0.9rem;
+}
+
+/* Bonus page: What we learned */
+.learned {
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  overflow-wrap: break-word;
+}
+.learned h2 {
+  margin: 2rem 0 0.6rem;
+  font-size: 1.15rem;
+  line-height: 1.3;
+  color: var(--text-primary);
+}
+.learned p,
+.learned ul,
+.learned ol {
+  margin: 0 0 0.9rem;
+}
+.learned ul,
+.learned ol {
+  padding-left: 1.25rem;
+}
+.learned li {
+  margin-bottom: 0.4rem;
+}
+.learned strong {
+  color: var(--text-primary);
+}
+.learned a:not(.btn-control) {
+  color: var(--text-accent);
+}
+.learned blockquote {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--jungle);
+  background: var(--bg-surface);
+}
+.learned blockquote p {
+  margin: 0;
+}
+.learned code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  font-variant-ligatures: none;
+  padding: 0.05em 0.35em;
+  border-radius: 4px;
+  background: var(--bg-code);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-accent);
+  overflow-wrap: anywhere;
+}
+.learned hr {
+  margin: 1.75rem 0 1rem;
+  border: 0;
+  border-top: 1px solid var(--border-hairline);
+}
+.learned .table-scroll {
+  overflow-x: auto;
+  margin-bottom: 0.9rem;
+}
+.learned table {
+  width: 100%;
+  min-width: 480px;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+.learned th,
+.learned td {
+  padding: 0.5rem 0.6rem;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border-hairline);
+}
+.learned th {
+  color: var(--text-primary);
 }
 
 /* Telemetry Card */

@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { marked } from 'marked';
 import YAML from 'yaml';
 import { ROOT, resolveContentDirs } from './lib/content.mjs';
 
@@ -237,6 +238,55 @@ function validatePart(part, label, file, day) {
   };
 }
 
+// Part 2 keys, kept out of the compiled doors so they never reach the bundle
+const part2KeyByDay = new Map();
+
+const cveLink = (id) => `[${id}](https://nvd.nist.gov/vuln/detail/${id})`;
+const cweLink = (id) => `[${id}](https://cwe.mitre.org/data/definitions/${id.replace('CWE-', '')}.html)`;
+
+/** Fill {cve:N}, {cwe:N} and {references} from the door YAML so IDs are never typed by hand. */
+function expandReferences(md, doors) {
+  const table = [
+    '| Door | CVE | CWE |',
+    '| :--- | :--- | :--- |',
+    ...doors.map((d) => {
+      const dayStr = String(d.day).padStart(2, '0');
+      const title = d.title.replaceAll('|', '\\|');
+      const door = `[Day ${dayStr}](https://adventofcve.com/#/day/${dayStr}) ${title}`;
+      return `| ${door} | ${d.cve ? cveLink(d.cve) : 'None listed'} | ${d.cwe ? cweLink(d.cwe) : 'None listed'} |`;
+    }),
+  ].join('\n');
+  return md
+    .replace(/\{(cve|cwe):(\d+)\}/g, (token, kind, day) => {
+      const id = doors.find((d) => d.day === Number(day))?.[kind];
+      assert(id, `what-we-learned.md: ${token} has no matching ${kind} in the door YAML`);
+      return kind === 'cve' ? cveLink(id) : cweLink(id);
+    })
+    .replace('{references}', () => table);
+}
+
+/** Bonus page for players who solved everything: sealed with a key derived from all 24 Part 2 keys. */
+function sealLearnedPage(contentDirs, doors) {
+  const file = contentDirs
+    .map((dir) => path.join(path.dirname(dir), 'what-we-learned.md'))
+    .find((candidate) => fs.existsSync(candidate));
+  if (!file) return null;
+
+  const md = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+  const match = md.match(/^# (.+)\n([\s\S]+)$/);
+  assert(match, 'what-we-learned.md: must start with a "# Title" line followed by the text');
+  const html = marked
+    .parse(expandReferences(match[2], doors), { async: false })
+    .replaceAll('href="https://adventofcve.com/#/', 'href="#/')
+    .replaceAll('<a href="https://', '<a target="_blank" rel="noopener noreferrer" href="https://')
+    .replaceAll('<table>', '<div class="table-scroll"><table>')
+    .replaceAll('</table>', '</table></div>');
+
+  // Keep the derivation in sync with loadLearnedPage() in src/main.ts
+  const keys = Array.from({ length: 24 }, (_, i) => part2KeyByDay.get(i + 1).toString('hex'));
+  return encryptJson({ title: match[1].trim(), html }, sha256Buffer(`learned:${keys.join(':')}`));
+}
+
 function validateAndCompileDoor(raw, file) {
   assert(raw && typeof raw === 'object', `${file}: YAML root must be an object`);
   assert(Number.isInteger(raw.day) && raw.day >= 0 && raw.day <= 24, `${file}: day must be integer 0..24`);
@@ -265,6 +315,8 @@ function validateAndCompileDoor(raw, file) {
   const seal2 = sealAnswer(p2.answer, p2.altAnswers ?? []);
   const { salt: salt1, key: key1, verifyHash: verifyHash1 } = seal1;
   const { salt: salt2, key: key2, verifyHash: verifyHash2 } = seal2;
+
+  part2KeyByDay.set(raw.day, key2);
 
   const debriefPayload = {
     summary: raw.debrief.summary.trim(),
@@ -360,6 +412,9 @@ function main() {
     }
   }
 
+  // Only once every door is out: the page discusses all the answers
+  const learnedPage = unlockedDoors.length === 24 ? sealLearnedPage(contentDirs, unlockedDoors) : null;
+
   const bundle = {
     generatedAt: new Date().toISOString(),
     previewMode: previewAll,
@@ -367,12 +422,13 @@ function main() {
     practiceDoor,
     schedule,
     doors: unlockedDoors,
+    learnedPage,
   };
 
   fs.mkdirSync(path.dirname(OUT_FILE), { recursive: true });
   fs.writeFileSync(OUT_FILE, JSON.stringify(bundle, null, 2) + '\n', 'utf8');
   console.log(
-    `[prepare-content] Wrote ${OUT_FILE} (${unlockedDoors.length} unlocked door(s), practiceDoor=${Boolean(practiceDoor)}, maxUnlockedDay=${maxUnlockedDay}, preview=${previewAll})`,
+    `[prepare-content] Wrote ${OUT_FILE} (${unlockedDoors.length} unlocked door(s), practiceDoor=${Boolean(practiceDoor)}, learnedPage=${Boolean(learnedPage)}, maxUnlockedDay=${maxUnlockedDay}, preview=${previewAll})`,
   );
 }
 
