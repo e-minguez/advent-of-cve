@@ -1,5 +1,7 @@
 # Contributing a Guest Door to Advent of CVE 🎄
 
+> **The 2026 edition is complete and all 24 doors are taken.** Feedback, corrections and CVE suggestions are welcome as [GitHub issues](https://github.com/e-minguez/advent-of-cve/issues) (please keep answers out of them). The guide below documents how doors were written and submitted.
+
 Want to share your favorite classic bug, cloud-native escape, AI-stack vulnerability, or *"is this CVE even real?"* triage story? Contributing a door takes **15–20 minutes** using a single YAML file!
 
 ---

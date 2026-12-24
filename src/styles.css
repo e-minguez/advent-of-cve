@@ -481,6 +481,30 @@ body.no-snow .snow {
   color: var(--text-muted);
 }
 
+/* Campaign result (all 24 doors solved) */
+.track-results {
+  list-style: none;
+  margin: 0 0 1.4rem;
+  padding: 0;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+}
+.track-results li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--border-hairline);
+  color: var(--text-secondary);
+}
+.track-results strong {
+  color: var(--text-primary);
+}
+.campaign-link {
+  margin-top: 0.9rem;
+}
+
 /* Telemetry Card */
 .telemetry {
   display: flex;

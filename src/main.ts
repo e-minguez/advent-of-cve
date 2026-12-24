@@ -40,6 +40,8 @@ const THEME_KEY = 'advent-of-cve:theme';
 const SNOW_KEY = 'advent-of-cve:snow';
 const ABOUT_KEY = 'advent-of-cve:about';
 
+const CAMPAIGN_END_UTC = Date.UTC(2026, 11, 25);
+
 const THEME_MODES: ThemeMode[] = ['auto', 'dark', 'light'];
 const THEME_LABELS: Record<ThemeMode, string> = {
   auto: 'Theme: Auto',
@@ -140,7 +142,109 @@ function buildShareString(door: CompiledDoor, part2Type: BlockType | null): stri
   return `Advent of CVE 🎄 Day ${dayLabel}${suffix} ⭐⭐ (${total}/200) | ${e1}${s1} ${e2}${s2} — https://adventofcve.com/`;
 }
 
+function allDoorsOpen(): boolean {
+  return bundle.doors.length === bundle.schedule.length;
+}
+
+// Checked against the visitor's clock, so the finale needs no redeploy
+function isCampaignOver(): boolean {
+  return allDoorsOpen() && Date.now() >= CAMPAIGN_END_UTC;
+}
+
+function isCampaignComplete(): boolean {
+  return allDoorsOpen() && getTotals(state).completedDoors === bundle.schedule.length;
+}
+
+const formatPts = (n: number): string => n.toLocaleString('en-US');
+
+function buildCampaignShareString(): string {
+  const { stars, points } = getTotals(state);
+  return `Advent of CVE 🎄 2026 complete ⭐ ${stars}/48 (${formatPts(points)}/4,800) — https://adventofcve.com/`;
+}
+
+function bindCopyButton(btn: HTMLButtonElement | null, text: string): void {
+  btn?.addEventListener('click', () => {
+    void navigator.clipboard?.writeText(text);
+    btn.textContent = 'Copied ✓';
+    setTimeout(() => {
+      btn.textContent = 'Copy Result';
+    }, 1600);
+  });
+}
+
+function renderCampaignResult(): string {
+  const totals = getTotals(state);
+  const tracks = (Object.keys(CAT_CLASS) as Category[])
+    .map((cat) => {
+      const slots = bundle.schedule.filter((slot) => slot.category === cat);
+      if (slots.length === 0) return '';
+      const pts = slots.reduce((sum, slot) => sum + getDayPoints(state.days[slot.day]), 0);
+      const label = cat === 'Triage' ? 'Signal vs. Noise' : cat;
+      return `
+        <li>
+          <span class="cat-dot ${CAT_CLASS[cat]}"><i></i>${escapeHtml(label)}</span>
+          <span><strong>${formatPts(pts)}</strong> / ${formatPts(slots.length * 200)}</span>
+        </li>
+      `;
+    })
+    .join('');
+
+  return `
+    <article class="spotlight">
+      <div>
+        <div class="meta-strip">
+          <span class="live-pill"><span class="live-dot"></span>CAMPAIGN COMPLETE</span>
+          <span>${totals.stars} / 48 ★</span>
+        </div>
+        <h1>All 24 doors solved: ${formatPts(totals.points)} / 4,800 pts</h1>
+        <ul class="track-results" aria-label="Points per track">${tracks}</ul>
+      </div>
+      <div class="share-bar">
+        <span>${escapeHtml(buildCampaignShareString())}</span>
+        <button class="btn-primary" id="copy-campaign" type="button" style="padding:0.42rem 0.85rem; font-size:0.78rem;">Copy Result</button>
+      </div>
+    </article>
+  `;
+}
+
+function renderFinale(): string {
+  const next = bundle.doors.find((door) => getDayStars(state.days[door.day]) < 2);
+  if (!next) return renderCampaignResult();
+  const { stars, completedDoors } = getTotals(state);
+  const dayStr = String(next.day).padStart(2, '0');
+  const verb = getDayStars(state.days[next.day]) === 1 ? 'Continue' : 'Open';
+  const left = bundle.schedule.length - completedDoors;
+
+  return `
+    <article class="spotlight">
+      <div>
+        <div class="meta-strip">
+          <span class="live-pill"><span class="live-dot"></span>ALL 24 DOORS OPEN</span>
+          <span>PLAY ANYTIME</span>
+        </div>
+        <h1>That's a wrap for 2026</h1>
+        <p>
+          Every door is open and stays open, so you can play at your own pace and in any order.
+          ${stars === 0 ? 'Start with Door 01.' : `You have ${left} ${left === 1 ? 'door' : 'doors'} left to solve.`}
+        </p>
+      </div>
+      <div class="spotlight-footer">
+        <button class="btn-primary" id="open-featured" type="button" data-day="${next.day}">
+          ${verb} Door ${dayStr}
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+            <path d="M5 12h14M13 5l7 7-7 7"/>
+          </svg>
+        </button>
+        <span class="cwe-meta">24 doors · 48 stars · 4,800 pts</span>
+      </div>
+    </article>
+  `;
+}
+
 function renderSpotlight(): string {
+  if (isCampaignComplete()) return renderCampaignResult();
+  if (isCampaignOver()) return renderFinale();
+
   const latest = getLatestUnlockedDoor();
   if (!latest) {
     if (bundle.practiceDoor) {
@@ -239,7 +343,7 @@ function renderSpotlight(): string {
 
 function renderTelemetry(): string {
   const totals = getTotals(state);
-  const latest = getLatestUnlockedDoor();
+  const latest = isCampaignOver() ? null : getLatestUnlockedDoor();
   const pips = bundle.schedule
     .map((slot) => {
       const stars = getDayStars(state.days[slot.day]);
@@ -268,11 +372,11 @@ function renderTelemetry(): string {
       <div class="telemetry-foot">
         <span>${totals.completedDoors} of ${bundle.doors.length} unlocked solved</span>
         <a
-          href="https://github.com/e-minguez/advent-of-cve/blob/main/CONTRIBUTING.md"
+          href="https://github.com/e-minguez/advent-of-cve/issues"
           target="_blank"
           rel="noopener noreferrer"
         >
-          Submit a guest door →
+          Suggest a CVE / feedback →
         </a>
       </div>
     </aside>
@@ -283,7 +387,7 @@ function renderCalendar(): void {
   const grid = document.querySelector<HTMLElement>('#calendar-grid');
   if (!grid) return;
 
-  const latest = getLatestUnlockedDoor();
+  const latest = isCampaignOver() ? null : getLatestUnlockedDoor();
   grid.innerHTML = '';
 
   bundle.schedule
@@ -348,6 +452,7 @@ function refreshHeaderSections(): void {
       const day = Number(featBtn.dataset.day);
       if (!Number.isNaN(day)) openDoor(day);
     });
+    bindCopyButton(hero.querySelector<HTMLButtonElement>('#copy-campaign'), buildCampaignShareString());
   }
   renderCalendar();
 }
@@ -718,16 +823,19 @@ async function renderDoorSheet(door: CompiledDoor): Promise<void> {
           <span id="share-text">${escapeHtml(shareStr)}</span>
           <button class="btn-primary" id="copy-btn" type="button" style="padding:0.42rem 0.85rem; font-size:0.78rem;">Copy Result</button>
         </div>
+        ${
+          isCampaignComplete()
+            ? '<button class="btn-control campaign-link" id="campaign-btn" type="button">All 24 doors solved! See your final result →</button>'
+            : ''
+        }
       </section>
     `;
 
-    const copyBtn = debriefSlot.querySelector<HTMLButtonElement>('#copy-btn');
-    copyBtn?.addEventListener('click', () => {
-      void navigator.clipboard?.writeText(shareStr);
-      copyBtn.textContent = 'Copied ✓';
-      setTimeout(() => {
-        copyBtn.textContent = 'Copy Result';
-      }, 1600);
+    bindCopyButton(debriefSlot.querySelector<HTMLButtonElement>('#copy-btn'), shareStr);
+    debriefSlot.querySelector<HTMLButtonElement>('#campaign-btn')?.addEventListener('click', () => {
+      closeSheet();
+      document.querySelector('#hero-grid')?.scrollIntoView();
+      document.querySelector<HTMLButtonElement>('#copy-campaign')?.focus({ preventScroll: true });
     });
   }
 }
@@ -815,8 +923,8 @@ function initApp(): void {
         <div class="about-col">
           <h2>What is Advent of CVE?</h2>
           <p>
-            An Advent-of-Code-style daily security calendar (Dec 1–24) for the openSUSE &amp; SUSE community.
-            Each door takes ~3–5 minutes with two parts (<strong>200 pts / 2 ★</strong>) covering real, publicly patched vulnerabilities across Linux, Cloud-Native, AI infrastructure, and <em>Signal vs. Noise</em> triage.
+            An Advent-of-Code-style security calendar for the openSUSE &amp; SUSE community.
+            All 24 doors from December 2026 are open: play anytime, in any order. Each door takes ~3–5 minutes with two parts (<strong>200 pts / 2 ★</strong>) covering real, publicly patched vulnerabilities across Linux, Cloud-Native, AI infrastructure, and <em>Signal vs. Noise</em> triage.
           </p>
         </div>
         <div class="about-col">

@@ -7,7 +7,7 @@
 # Advent of CVE
 
 **24 Days of Real-World Vulnerabilities, Triage & Fixes**  
-*An Advent-of-Code-style daily security puzzle calendar (Dec 1–24, 2026) built for the openSUSE & SUSE community.*
+*An Advent-of-Code-style security puzzle calendar built for the openSUSE & SUSE community. The 2026 edition is complete: all 24 doors are open, play anytime.*
 
 [![Play Live](https://img.shields.io/badge/Play_Live-adventofcve.com-30BA78?style=for-the-badge&logo=shield&logoColor=071E1A)](https://adventofcve.com/)
 [![Deploy to GitHub Pages](https://img.shields.io/github/actions/workflow/status/e-minguez/advent-of-cve/deploy.yml?branch=main&style=for-the-badge&label=Pages%20Deploy&color=0C322C)](https://github.com/e-minguez/advent-of-cve/actions/workflows/deploy.yml)
@@ -34,7 +34,7 @@ https://github.com/user-attachments/assets/0820a4b0-2e44-4955-9ee9-fbbc1420d2c4
 
 ## What is Advent of CVE?
 
-Every day from **December 1 to December 24, shortly after midnight UTC**, a new door unlocks at **[adventofcve.com](https://adventofcve.com/)** with a bite-sized (~3–5 minute) **2-part security puzzle** grounded in **real, publicly patched CVEs**.
+From **December 1 to December 24, 2026**, a new door unlocked every day at **[adventofcve.com](https://adventofcve.com/)**. All 24 are now open and stay open, so you can play at your own pace and in any order. Each door is a bite-sized (~3–5 minute) **2-part security puzzle** grounded in **real, publicly patched CVEs**.
 
 Instead of only targeting kernel exploit devs, doors rotate across four tracks so Linux engineers, cloud-native/Rancher practitioners, AI-stack builders, and SEs/presales can all play together:
 
@@ -57,6 +57,10 @@ Instead of only targeting kernel exploit devs, doors rotate across four tracks s
   ```text
   Advent of CVE 🎄 Day 04 ⭐⭐ (200/200) | 🔍🟩 🛡️🟩 — https://adventofcve.com/
   ```
+- **Campaign Result Card:** Solving all 24 doors replaces the hero with your final score, points per track, and a summary to share:
+  ```text
+  Advent of CVE 🎄 2026 complete ⭐ 48/48 (4,525/4,800) — https://adventofcve.com/
+  ```
 
 ### The 4 Reusable Puzzle Blocks
 | Block | What You Do |
@@ -72,8 +76,8 @@ Instead of only targeting kernel exploit devs, doors rotate across four tracks s
 
 How do you run an Advent calendar on **100% static GitHub Pages** without leaking tomorrow's doors—or today's answers—in a public repo?
 
-1. **Decoupled Content:** Upcoming campaign doors (`01.yaml`–`24.yaml`) live in a private content repository checked out read-only during CI via Deploy Key (`CONTENT_DEPLOY_KEY`). Only the **Day 00 Warm-Up** ([`content/days/00.yaml`](./content/days/00.yaml)) lives in this public repo as a live working example.
-2. **Automated Daily Unlock:** [`.github/workflows/deploy.yml`](./.github/workflows/deploy.yml) runs on a daily cron (`00:07 UTC` plus a `00:37 UTC` backup, Dec 1–24) and only bundles doors where `day <= today (UTC)`. Future doors literally do not exist in the deployed site.
+1. **Decoupled Content:** Campaign doors (`01.yaml`–`24.yaml`) live in a private content repository checked out read-only during CI via Deploy Key (`CONTENT_DEPLOY_KEY`). Only the **Day 00 Warm-Up** ([`content/days/00.yaml`](./content/days/00.yaml)) lives in this public repo as a live working example.
+2. **Automated Daily Unlock:** [`.github/workflows/deploy.yml`](./.github/workflows/deploy.yml) runs on a daily cron (`00:07 UTC` plus a `00:37 UTC` backup, Dec 1–24) and only bundles doors where `day <= today (UTC)`. During the campaign, future doors literally did not exist in the deployed site.
 3. **Build-Time Crypto Sealing:** [`scripts/prepare-content.mjs`](./scripts/prepare-content.mjs) strips every plaintext answer at build time:
    - Answers become salted **SHA-256** verification hashes.
    - **Part 2** is **AES-256-GCM** encrypted using a key derived from Part 1's answer (decrypted in-browser via native `crypto.subtle`).
@@ -125,11 +129,11 @@ AI-written content can still contain mistakes. If you spot one, please open an i
 
 ## Contributing & Documentation
 
-Want to submit a **guest door** with your favorite CVE or triage war story (and get `@yourhandle` credited on the door)? Read **[CONTRIBUTING.md](./CONTRIBUTING.md)** — it takes ~15 minutes using [`content/days/_template.yaml`](./content/days/_template.yaml).
+All 24 doors of the 2026 edition are taken, but feedback, corrections and CVE suggestions are welcome: **[open an issue](https://github.com/e-minguez/advent-of-cve/issues)** (please keep answers out of it).
 
 - **[PLAN.md](./PLAN.md)** — Project roadmap, architecture, and Hack Week schedule
 - **[UI_GUIDELINES.md](./UI_GUIDELINES.md)** — Official SUSE/openSUSE Light/Dark/Auto tokens, typography (`SUSE` & `SUSE Mono`), seamless parallax snowfall, and UX spec
-- **[CONTRIBUTING.md](./CONTRIBUTING.md)** — Guest door authoring guide
+- **[CONTRIBUTING.md](./CONTRIBUTING.md)** — Door authoring guide and YAML format
 - **[AGENTS.md](./AGENTS.md)** — Guardrails and conventions for AI coding agents & contributors
 
 ---

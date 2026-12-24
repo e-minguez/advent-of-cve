@@ -100,7 +100,9 @@ Max page width: `1120px`, centered. Vertical flow:
    - Right column: **100% Static · Honor System** (no login, no backend, no public leaderboard, saved locally in `localStorage`, `-25 pts/miss`, copy-paste share card for Slack or chat).
 3. **Hero Bento (`1.65fr 1fr`, stacks below `820px`)**:
    - **Left — Featured / Today's Door Spotlight**: `4px` Jungle Green left bar, `DEC XX · LIVE` Persimmon pill + theme/difficulty/points metadata, title, 2-sentence hook, primary `Open Door XX →` CTA, and CWE/CVE footer note.
-   - **Right — Campaign Telemetry**: Total stars (`X / 48 ★`), total points (`XXX pts`), streak & scoring rule summary, **24-day segmented pip bar** (shows locked / today / 1-star half / 2-star full per day), and footer link to contribute a guest door.
+     - **Finale** (from Dec 25, 2026 UTC, browser clock): `ALL 24 DOORS OPEN` pill and a CTA to the player's first unsolved door. The calendar and pip bar no longer mark a "today" door.
+     - **Campaign result** (as soon as all 24 doors are solved): total points, points per track, and a **Copy Result** bar.
+   - **Right — Campaign Telemetry**: Total stars (`X / 48 ★`), total points (`XXX pts`), streak & scoring rule summary, **24-day segmented pip bar** (shows locked / today / 1-star half / 2-star full per day), and footer link to GitHub issues for CVE suggestions and feedback.
 4. **Calendar Toolbar & 24-Door Grid**:
    - Toolbar: `DECEMBER 2026 CALENDAR` heading + theme filter tabs (`All (24)`, `Linux`, `Cloud-Native`, `AI Stack`, `Signal vs. Noise`).
    - Grid: `6` columns (`>1000px`), `4` columns (`≤1000px`), `2` columns (`≤680px`).
