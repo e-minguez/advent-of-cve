@@ -32,14 +32,44 @@ export function calcAvailablePoints(part: PartProgress): number {
   return Math.max(MIN_PART_POINTS, raw);
 }
 
+function sanitizePart(raw: unknown): PartProgress {
+  const part = createEmptyPart();
+  if (!raw || typeof raw !== 'object') return part;
+  const src = raw as Record<string, unknown>;
+  part.solved = src.solved === true;
+  if (typeof src.earned === 'number' && Number.isFinite(src.earned)) {
+    part.earned = Math.min(MAX_PART_POINTS, Math.max(0, src.earned));
+  }
+  part.hintUsed = src.hintUsed === true;
+  if (Array.isArray(src.wrongAttempts)) {
+    part.wrongAttempts = src.wrongAttempts.filter((a): a is string => typeof a === 'string');
+  }
+  if (typeof src.solvedAnswer === 'string') part.solvedAnswer = src.solvedAnswer;
+  return part;
+}
+
+// Progress codes are shared text and points end up in innerHTML, so rebuild
+// the state from known fields and types instead of trusting the parsed JSON.
+function sanitizeState(raw: unknown): SavedState | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const { version, days } = raw as { version?: unknown; days?: unknown };
+  if (version !== 1 || !days || typeof days !== 'object') return null;
+  const state: SavedState = { version: 1, days: {} };
+  for (let d = 0; d <= 24; d++) {
+    const day = (days as Record<number, unknown>)[d];
+    if (!day || typeof day !== 'object') continue;
+    const { part1, part2 } = day as { part1?: unknown; part2?: unknown };
+    state.days[d] = { part1: sanitizePart(part1), part2: sanitizePart(part2) };
+  }
+  return state;
+}
+
 export function loadState(): SavedState {
   try {
     const raw = localStorage.getItem(STATE_KEY);
     if (!raw) return { version: 1, days: {} };
-    const parsed = JSON.parse(raw) as SavedState;
-    if (parsed && parsed.version === 1 && parsed.days && typeof parsed.days === 'object') {
-      return parsed;
-    }
+    const restored = sanitizeState(JSON.parse(raw));
+    if (restored) return restored;
   } catch {
     // Ignore corrupted storage
   }
@@ -113,13 +143,10 @@ export function exportProgress(state: SavedState): string {
 export function importProgress(encoded: string): SavedState | null {
   try {
     const json = decodeURIComponent(escape(atob(encoded.trim())));
-    const parsed = JSON.parse(json) as SavedState;
-    if (parsed && parsed.version === 1 && parsed.days && typeof parsed.days === 'object') {
-      saveState(parsed);
-      return parsed;
-    }
+    const restored = sanitizeState(JSON.parse(json));
+    if (restored) saveState(restored);
+    return restored;
   } catch {
     return null;
   }
-  return null;
 }
